@@ -827,7 +827,7 @@ function title(){
     </div>
     <div class="row"><button class="btn" id="go" data-primary>${cont?'新しく生産する':'生産する'}</button>${cont?`<button class="btn red" id="cn">続きから（${esc(sv.name)}・${sv.age}歳）</button>`:''}</div>
     <div class="row"><button class="btn ghost" id="stb">過去の馬一覧（${loadStable().length}頭）</button><button class="btn ghost" id="acb">馬主の実績（${ACH.filter(a=>loadAch()[a[0]]).length}/${ACH.length}）</button></div>
-    <div class="row"><a class="btn red yt" href="${YT_URL}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 17" aria-hidden="true"><rect width="24" height="17" rx="4" fill="#fff"/><path d="M9.5 4.5v8l7-4z" fill="#d7263d"/></svg>おうまちゃんのYouTubeチャンネル</a></div>
+    <div class="row"><a class="btn red yt" href="${YT_URL}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 17" aria-hidden="true"><rect width="24" height="17" rx="4" fill="#fff"/><path d="M9.5 4.5v8l7-4z" fill="#d7263d"/></svg>お馬ちゃんのYouTubeチャンネル</a></div>
     <details class="sepanel"><summary>サウンド設定・試聴</summary>
       <div class="row"><label class="chk"><input type="checkbox" id="seon" ${SE.on?'checked':''}> 効果音を鳴らす</label><label>音量 <input type="range" id="sevol" min="0" max="1" step="0.05" value="${SE.vol}"></label></div>
       <div class="row sebtns">${SE_LIST.map(([k,n])=>`<button class="btn ghost" data-se="${k}">${n}</button>`).join('')}</div>
