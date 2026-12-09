@@ -176,15 +176,6 @@ a.btn{display:inline-flex;align-items:center;min-height:44px;padding:10px 22px;b
 @keyframes ciFlash{0%{opacity:.95}100%{opacity:0}}
 @keyframes ciPulse{to{transform:skewY(7deg) scale(1.06)}}
 @keyframes ciShake{0%,100%{transform:none}20%{transform:translate(-8px,5px)}40%{transform:translate(7px,-6px)}60%{transform:translate(-5px,-3px)}80%{transform:translate(4px,4px)}}
-.bugbtn{margin-left:6px}
-.bug{border:0;border-radius:16px;padding:0;width:min(92vw,520px);max-height:88vh;background:var(--paper);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.5)}
-.bug::backdrop{background:rgba(0,0,0,.6)}
-.bug form{display:flex;flex-direction:column;gap:12px;padding:18px}
-.bug h2{font-size:20px}
-.bug textarea{width:100%;font:inherit;font-size:16px;border:2px solid var(--line);border-radius:10px;padding:10px;background:var(--soft);color:var(--ink);resize:vertical}
-.bug #bgout{font-size:12px;font-family:ui-monospace,Menlo,monospace;min-height:110px}
-.bug .row{gap:10px;flex-wrap:wrap}
-.bug .msg{font-weight:900;color:#2f9e6b;min-height:1.4em}
 .banner{text-align:center;color:#fff;font-family:"Dela Gothic One";font-size:22px;min-height:34px;margin-top:12px}
 .banner.big{color:var(--gold2);font-size:30px;text-shadow:0 3px 0 #5a0a16}
 /* race */
@@ -227,7 +218,6 @@ input[type=text]{font:inherit;font-size:16px;padding:10px 14px;border-radius:12p
   <h1>スロット<b>馬主</b></h1>
   <div class="chips" id="chips"></div>
   <button class="sebtn" id="seb" aria-pressed="true">SE ON</button>
-  <button class="sebtn bugbtn" id="bugb">不具合を報告</button>
 </header>
 <main>
   <section class="panel" id="stage" aria-live="polite"><p class="lead">読み込み中…</p></section>
@@ -238,16 +228,6 @@ input[type=text]{font:inherit;font-size:16px;padding:10px 14px;border-radius:12p
 </main>
 <div class="fx"><button class="btn" id="fxb" disabled>…</button></div>
 <div class="ci" id="ci" hidden aria-live="assertive"></div>
-<dialog class="bug" id="bug" aria-labelledby="bgh"><form method="dialog" id="bgf">
-  <h2 id="bgh">不具合を報告</h2>
-  <p class="note">何が起きたかを書いて「報告をコピー」を押し、LINEなどにそのまま貼り付けて送ってください。いまのゲームの状態も一緒にコピーされます（名前や連絡先などは含まれません）。</p>
-  <label><span class="sub">何が起きましたか？（どの画面で、何を押したら、どうなったか）</span>
-    <textarea id="bgmemo" rows="4" placeholder="例：3歳のレース選択で、カードを押しても進まなかった"></textarea></label>
-  <div class="row"><button type="button" class="btn" id="bgcopy">報告をコピー</button><button type="submit" class="btn ghost" value="close">閉じる</button></div>
-  <p class="msg" id="bgmsg" aria-live="polite"></p>
-  <label><span class="sub">コピーできないときは、下の文章を長押し（右クリック）して全部選択し、コピーしてください。</span>
-    <textarea id="bgout" rows="5" readonly></textarea></label>
-</form></dialog>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -260,12 +240,6 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let hurry=false,wake=null;
 const sleep=ms=>new Promise(r=>{if(RM||hurry)return r();const t=setTimeout(done,ms);function done(){clearTimeout(t);wake=null;r()}wake=done});
 const KEY='slot-umanushi-v1';
-const APP_VER='2026.12.09f';
-// 不具合報告用：直近のエラーを覚えておく
-const ERRS=[];
-const logErr=m=>{ERRS.push(`${new Date().toLocaleTimeString('ja-JP')} ${String(m).slice(0,200)}`);if(ERRS.length>8)ERRS.shift()};
-window.addEventListener('error',e=>logErr(`${e.message} (${e.lineno}:${e.colno})`));
-window.addEventListener('unhandledrejection',e=>logErr('Promise: '+(e.reason&&e.reason.message||e.reason)));
 
 const STATS=[['spd','スピード'],['sta','スタミナ'],['exp','瞬発力'],['pow','パワー'],['gut','根性']];
 // スロットの伸び: [確率%, 最小, 最大]
@@ -1459,54 +1433,9 @@ function viewHorse(id,sort){
 }
 
 document.addEventListener('keydown',e=>{
-  if(e.key!=='Enter'||['INPUT','TEXTAREA','BUTTON'].includes(e.target.tagName)||$('#bug').open)return;
+  if(e.key!=='Enter'||['INPUT','TEXTAREA','BUTTON'].includes(e.target.tagName))return;
   const b=$('#stage [data-primary]:not(:disabled)');if(b){e.preventDefault();b.click()}
 });
-/* ---------- 不具合報告 ---------- */
-// 状態データは gzip→base64 で短くする（使えないブラウザでは JSON のまま）
-async function packState(o){
-  const json=JSON.stringify(o);
-  try{
-    if(typeof CompressionStream!=='function')throw 0;
-    const buf=await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
-    let bin='';new Uint8Array(buf).forEach(b=>bin+=String.fromCharCode(b));
-    return 'SU1:'+btoa(bin);
-  }catch(e){return 'SUJ:'+json}
-}
-async function buildReport(){
-  const memo=$('#bgmemo').value.trim();
-  const st=$('#stage');
-  const scr=(st.querySelector('h2')||{}).textContent||'';
-  const g=G?JSON.parse(JSON.stringify(G)):null;
-  if(g&&g.log)g.log=g.log.slice(0,15);
-  const data=await packState({v:APP_VER,t:Date.now(),scr,step:g&&g.step,G:g,errs:ERRS,stable:loadStable().length,ua:navigator.userAgent,w:innerWidth,h:innerHeight});
-  const ua=navigator.userAgent,dev=/iPhone|iPad/.test(ua)?'iPhone/iPad':/Android/.test(ua)?'Android':/Mac/.test(ua)?'Mac':/Windows/.test(ua)?'Windows':'その他';
-  return [`【スロット馬主 不具合報告】`,
-    `バージョン：${APP_VER}`,
-    `日時：${new Date().toLocaleString('ja-JP')}`,
-    `端末：${dev}（画面 ${innerWidth}×${innerHeight}）`,
-    `画面：${scr||'（不明）'}`,
-    G?`馬：${G.name}・${G.age}歳 ${QN[G.q]}・総合${total(G.st)}`:'馬：なし',
-    `内容：${memo||'（未記入）'}`,
-    `エラー：${ERRS.length?ERRS.join(' / '):'なし'}`,
-    `---- 状態データ（消さずにそのまま送ってください） ----`,
-    data].join('\n');
-}
-async function copyText(t){
-  try{await navigator.clipboard.writeText(t);return true}catch(e){}
-  try{const o=$('#bgout');o.focus();o.select();o.setSelectionRange(0,t.length);if(document.execCommand('copy'))return true}catch(e){}
-  return false;
-}
-$('#bugb').onclick=async()=>{
-  $('#bgmsg').textContent='';$('#bgout').value=await buildReport();
-  const d=$('#bug');if(typeof d.showModal==='function')d.showModal();else d.setAttribute('open','');
-  $('#bgmemo').focus();
-};
-$('#bgmemo').oninput=async()=>{$('#bgout').value=await buildReport()};
-$('#bgcopy').onclick=async()=>{
-  const t=await buildReport();$('#bgout').value=t;
-  $('#bgmsg').textContent=await copyText(t)?'コピーしました。LINEなどに貼り付けて送ってください。':'自動でコピーできませんでした。下の文章を全部選択してコピーしてください。';
-};
 const syncSeb=()=>{const b=$('#seb');b.textContent=SE.on?'SE ON':'SE OFF';b.setAttribute('aria-pressed',SE.on)};
 $('#seb').onclick=()=>{SE.setOn(!SE.on);syncSeb();const c=$('#seon');if(c)c.checked=SE.on};
 syncSeb();
