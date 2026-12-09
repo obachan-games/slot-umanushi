@@ -115,7 +115,9 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .col .c-n{font-weight:900;font-size:13px}
 .col .c-p{font-family:"Dela Gothic One";font-size:30px;line-height:1.1}
 .col .c-p small{font-size:12px;font-family:inherit}
-.col.w{background:light-dark(#fde8eb,#2b1418)}.col.w .c-p{color:var(--red)}
+.col.p1{background:light-dark(#fde8eb,#2b1418)}.col.p1 .c-p{color:light-dark(#d7263d,#ff6b7d)}
+.col.p2{background:light-dark(#e6eefc,#142034)}.col.p2 .c-p{color:light-dark(#2b63c6,#7aa7ff)}
+.col.p3{background:light-dark(#e3f4ea,#12261b)}.col.p3 .c-p{color:light-dark(#1f8a57,#5fd39a)}
 .col .gb,.col .cls{display:inline-block;font-family:"Dela Gothic One";font-size:11px;padding:1px 6px;border-radius:5px;color:#fff;background:#8a958f}
 .pimg{max-width:100%;border:1px solid var(--line);border-radius:8px}
 .seg{gap:8px}.seg button.on{outline:3px solid var(--gold)}
@@ -240,7 +242,7 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let hurry=false,wake=null;
 const sleep=ms=>new Promise(r=>{if(RM||hurry)return r();const t=setTimeout(done,ms);function done(){clearTimeout(t);wake=null;r()}wake=done});
 const KEY='slot-umanushi-v1';
-const APP_VER='2026.12.09b';
+const APP_VER='2026.12.09c';
 // 不具合報告用：直近のエラーを覚えておく
 const ERRS=[];
 const logErr=m=>{ERRS.push(`${new Date().toLocaleTimeString('ja-JP')} ${String(m).slice(0,200)}`);if(ERRS.length>8)ERRS.shift()};
@@ -1179,7 +1181,7 @@ const gTag=g=>GLABEL[g]?`<span class="gb ${g}">${GLABEL[g]}</span>`:`<span class
 function pastHtml(R){
   const H=(R.hist||[]).slice().reverse();
   if(!H.length)return'<p class="note">出走記録がありません。</p>';
-  return `<div class="hb"><div class="hbin">${H.map(x=>`<div class="col ${x.pos===1?'w':''}">
+  return `<div class="hb"><div class="hbin">${H.map(x=>`<div class="col ${x.pos>=1&&x.pos<=3?'p'+x.pos:''}">
     <div>${x.age}歳 ${QN[x.q]}</div>
     <div class="c-n" title="${esc(x.name)}">${esc(x.name)}</div>
     <div>${gTag(x.grade)}</div>
@@ -1191,6 +1193,8 @@ function pastHtml(R){
     <div>総合 ${x.tot}</div>
     <div>${x.earn?yen(x.earn):'—'}</div></div>`).join('')}</div></div>`;
 }
+// 着順の色（1着赤・2着青・3着緑）：[背景, 数字]
+const PCOL={1:['#fde8eb','#d7263d'],2:['#e6eefc','#2b63c6'],3:['#e3f4ea','#1f8a57']};
 // 馬柱をPNGに描く（12戦で折り返し）
 function pastPNG(R){
   const H=(R.hist||[]).slice().reverse(),per=12,CW=120,CH=286,PAD=24,HEAD=132,GAP=14;
@@ -1211,7 +1215,7 @@ function pastPNG(R){
   x.fillText(fit(`${(R.titles||[]).length?'【'+R.titles.join('・')+'】':''}主な勝ち鞍：${R.wins.length?R.wins.join('、'):'重賞勝ちなし'}`,tw,14,'400'),PAD,PAD+101);
   H.forEach((h,i)=>{
     const X=PAD+(i%per)*CW,Y=HEAD+Math.floor(i/per)*(CH+GAP),cx=X+CW/2;
-    if(h.pos===1){x.fillStyle='#fde8eb';x.fillRect(X,Y,CW,CH)}
+    const pc=PCOL[h.pos];if(pc){x.fillStyle=pc[0];x.fillRect(X,Y,CW,CH)}
     x.strokeStyle='#222';x.lineWidth=1;x.strokeRect(X+.5,Y+.5,CW,CH);
     const ys=[24,50,74,98,120,172,196,220,244,268];
     x.strokeStyle='#bbb';ys.slice(0,9).forEach(y=>{x.beginPath();x.moveTo(X+4,Y+y+7);x.lineTo(X+CW-4,Y+y+7);x.stroke()});
@@ -1222,7 +1226,7 @@ function pastPNG(R){
     line(GLABEL[h.grade]||h.grade,2,13,'900',h.grade==='G1'||h.grade==='INT'?'#b07800':h.grade==='G2'?'#d7263d':h.grade==='G3'?'#2f9e6b':'#3b6fd1');
     line(`${SURF[h.surf]}${h.dist}m`,3,13,'700');
     line(`${h.field}頭 ${h.no}番`,4,12,'400');
-    x.fillStyle=h.pos===1?'#d7263d':'#13201a';x.font=`900 40px ${F}`;x.fillText(h.pos?String(h.pos):'中止',cx,Y+162);
+    x.fillStyle=pc?pc[1]:'#13201a';x.font=`900 40px ${F}`;x.fillText(h.pos?String(h.pos):'中止',cx,Y+162);
     line(`${h.pos===1?'2着と':'勝ち馬と'} ${h.mg||''}`,6,12,'400');
     line(h.pos===1?`(${h.rival||''})`:h.rival||'',7,12,'400','#444');
     line(`総合 ${h.tot}`,8,12,'700');
