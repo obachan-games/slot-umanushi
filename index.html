@@ -134,6 +134,22 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .cw span{display:inline-block;margin-right:8px;color:var(--mut);white-space:nowrap}
 .cw span::before{content:'－'}.cw span.on{color:var(--red);font-weight:900}.cw span.on::before{content:'◎'}
 .rc .crown{display:inline-block;background:linear-gradient(90deg,#b07800,#f2b705);color:#1b1300;font-weight:900;border-radius:6px;padding:1px 8px;font-size:13px}
+.gap{display:grid;gap:1px;font-size:14px;font-weight:900;border-radius:10px;padding:6px 10px}
+.gap b{font-size:20px}.gap .gl{white-space:nowrap}.gap .gs{font-size:16px}
+.g-ok,.info div.g-ok{background:light-dark(#e3f4ea,#12261b);color:light-dark(#1f7a4d,#5fd39a)}
+.g-near,.info div.g-near{background:light-dark(#fff4cc,#2c2610);color:light-dark(#8a6400,#f2c94c)}
+.g-lo,.info div.g-lo{background:light-dark(#fde8eb,#2b1418);color:light-dark(#c01f35,#ff6b7d)}
+.info div.g-ok span,.info div.g-near span,.info div.g-lo span{color:inherit;opacity:.85}
+.odds{font-weight:700}.odds b{font-size:20px}
+.achup{display:inline-block;background:linear-gradient(90deg,#b07800,#f2b705);color:#1b1300;border-radius:6px;padding:1px 8px;font-weight:900;margin:2px 4px 2px 0}
+.achs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-bottom:8px}
+.ach{border-radius:12px;padding:10px 12px;background:var(--soft);border:2px dashed var(--line)}
+.ach.on{background:linear-gradient(135deg,light-dark(#fff6d6,#2c2610),light-dark(#ffe9a8,#3a2f0c));border:2px solid #f2b705}
+.ach h4{margin:0;font-size:17px}.ach.off h4{color:var(--mut)}
+.ach p{margin:4px 0 0;font-size:13px}.ach .when{font-weight:700}
+.achbar{height:12px;border-radius:99px;background:var(--soft);overflow:hidden;margin:6px 0 14px}.achbar i{display:block;height:100%;background:linear-gradient(90deg,#b07800,#f2b705)}
+a.btn{display:inline-flex;align-items:center;min-height:44px;padding:10px 22px;border-radius:12px;font-weight:900;text-decoration:none}
+.yt{gap:8px}.yt svg{width:24px;height:17px;flex:none}
 .ttl{display:inline-block;background:linear-gradient(90deg,#b07800,#f2b705);color:#1b1300;font-weight:900;border-radius:8px;padding:3px 10px;margin:0 6px 6px 0}
 .crownup{color:var(--gold2);font-size:1.15em}
 /* ---- カットイン ---- */
@@ -242,7 +258,7 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let hurry=false,wake=null;
 const sleep=ms=>new Promise(r=>{if(RM||hurry)return r();const t=setTimeout(done,ms);function done(){clearTimeout(t);wake=null;r()}wake=done});
 const KEY='slot-umanushi-v1';
-const APP_VER='2026.12.09c';
+const APP_VER='2026.12.09d';
 // 不具合報告用：直近のエラーを覚えておく
 const ERRS=[];
 const logErr=m=>{ERRS.push(`${new Date().toLocaleTimeString('ja-JP')} ${String(m).slice(0,200)}`);if(ERRS.length>8)ERRS.shift()};
@@ -467,10 +483,110 @@ function hint(r){
   if(G.seen.s[r.surf]===2)rv.push(`${SURF[r.surf]}の適性が判明：${sMark(a,r.surf)}`);
   return{txt:t.join(''),rv};
 }
+// ---- 単勝オッズ（予想）----
+// 能力（総合）と、判明している適性だけから勝つ確率を計算。隠れた適性は反映しない（ファンも知らないため）
+const NCDF=x=>{const t=1/(1+.2316419*Math.abs(x)),d=.3989423*Math.exp(-x*x/2),q=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-q:q};
+function knownPen(r){
+  ensureApt();const a=G.apt,c=dcat(r.dist);let p=0;
+  if(known('d',c))p+=DPEN[dGap(a,c)];
+  if(known('s',r.surf))p+=a.surf==='B'?BPEN:a.surf!==r.surf?SPEN:0;
+  return p;
+}
+function oddsOf(r){
+  const eff=total(G.st)*(1-knownPen(r))*(G.sex==='F'&&!r.fem?1+FEM_BONUS:1);
+  const n=r.field-1,sm=eff*.06,so=Math.hypot(22,r.mean*.06),N=160;
+  let p=0;
+  for(let i=0;i<N;i++){const z=-5+10*(i+.5)/N;p+=Math.exp(-z*z/2)*(10/N)/2.5066283*NCDF((eff+sm*z-r.mean)/so)**n}
+  const odds=clamp(Math.round(8/Math.max(p,1e-5))/10,1.1,999.9); // 払戻率80%
+  const pop=clamp(1+Math.round(n*(1-NCDF((eff-r.mean)/so))),1,r.field);
+  return{p,odds,pop};
+}
+const oddsTxt=r=>{const o=oddsOf(r);return `単勝 <b>${o.odds.toFixed(1)}</b>倍（${o.pop}番人気）`};
+// 勝ち負けの目安と自分の総合の差（届いている＝緑、あと20以内＝黄、足りない＝赤）
+const gapCls=r=>{const d=total(G.st)-r.aim;return d>=0?'g-ok':d>=-20?'g-near':'g-lo'};
+const gapTxt=r=>{const d=total(G.st)-r.aim;return d>=0?`届いている（+${d}）`:`あと${-d}`};
+const gapTag=r=>`<span class="gap ${gapCls(r)}"><span class="gl">目安 <b>${r.aim}</b>　総合 <b>${total(G.st)}</b></span><span class="gs">${gapTxt(r)}</span></span>`;
 // ---- 過去の馬（このブラウザに保存）----
 const SKEY='slot-umanushi-stable';
 const loadStable=()=>{try{return JSON.parse(localStorage.getItem(SKEY)||'[]')||[]}catch(e){return[]}};
 const saveStable=l=>{try{localStorage.setItem(SKEY,JSON.stringify(l));return true}catch(e){return false}};
+
+// ---- 馬主の実績（馬が変わっても残る）----
+const AKEY='slot-umanushi-ach';
+const CLASSIC_NAMES=['皐月賞','日本ダービー','菊花賞','桜花賞','オークス','秋華賞'];
+// [id, 分類, 称号, 条件]
+const ACH=[
+ ['win1','勝ち上がり','はじめの一歩','初勝利を挙げる'],
+ ['graded','勝ち上がり','重賞ウィナー','重賞（G3以上）を勝つ'],
+ ['g1','勝ち上がり','G1馬主','G1を勝つ（海外G1も含む）'],
+ ['classic','勝ち上がり','クラシックホース','クラシック（皐月賞・日本ダービー・菊花賞・桜花賞・オークス・秋華賞）を勝つ'],
+ ['intl','勝ち上がり','世界制覇','海外G1を勝つ'],
+ ['two','三冠・称号','二冠の馬主','牡馬二冠か牝馬二冠を達成する'],
+ ['c:牡馬三冠','三冠・称号','三冠馬の馬主','牡馬三冠（皐月賞・日本ダービー・菊花賞）を達成する'],
+ ['c:牝馬三冠','三冠・称号','牝馬三冠の馬主','牝馬三冠（桜花賞・オークス・秋華賞）を達成する'],
+ ['c:春古馬三冠','三冠・称号','春の古馬王者','春古馬三冠（大阪杯・天皇賞(春)・宝塚記念）を達成する'],
+ ['c:秋古馬三冠','三冠・称号','秋の古馬王者','秋古馬三冠（天皇賞(秋)・ジャパンC・有馬記念）を達成する'],
+ ['c:春秋スプリント','三冠・称号','春秋スプリント王','同じ年に高松宮記念とスプリンターズSを勝つ'],
+ ['c:春秋マイル','三冠・称号','春秋マイル王','同じ年に安田記念とマイルCSを勝つ'],
+ ['c:春秋ダート','三冠・称号','春秋ダート王','同じ年にフェブラリーSとチャンピオンズCを勝つ'],
+ ['p1','賞金','1億円ホース','1頭で生涯賞金1億円を稼ぐ'],
+ ['p5','賞金','5億円ホース','1頭で生涯賞金5億円を稼ぐ'],
+ ['p10','賞金','10億円ホース','1頭で生涯賞金10億円を稼ぐ'],
+ ['p50','賞金','50億円ホース','1頭で生涯賞金50億円を稼ぐ'],
+ ['set6','その他','設定6','設定6の馬を育てる（引退すると判明）'],
+ ['age9','その他','鉄の馬','9歳まで走り切って引退する'],
+ ['g1x5','その他','G1・5勝','1頭でG1を5勝する（海外G1も含む）'],
+ ['unbeaten','その他','無敗のG1馬','デビューから負けなしでG1を勝つ'],
+];
+const ACH_BY=Object.fromEntries(ACH.map(a=>[a[0],a]));
+const loadAch=()=>{try{return JSON.parse(localStorage.getItem(AKEY)||'{}')||{}}catch(e){return{}}};
+const saveAch=o=>{try{localStorage.setItem(AKEY,JSON.stringify(o))}catch(e){}};
+// 1頭の記録から、条件を満たした実績のidを返す（G でも過去の馬の記録でも使える）
+function achIds(h,{titles=[],prize=0,set=null,why=null}){
+  const W=h.filter(x=>x.pos===1),isG1=x=>x.grade==='G1'||x.grade==='INT',ids=[];
+  if(W.length)ids.push('win1');
+  if(W.some(x=>['G3','G2','G1','INT'].includes(x.grade)))ids.push('graded');
+  if(W.some(isG1))ids.push('g1');
+  if(W.some(x=>CLASSIC_NAMES.includes(x.name)))ids.push('classic');
+  if(W.some(x=>x.grade==='INT'))ids.push('intl');
+  if(W.filter(isG1).length>=5)ids.push('g1x5');
+  if(h.length&&h.every(x=>x.pos===1)&&W.some(isG1))ids.push('unbeaten');
+  for(const t of titles){
+    if(typeof t==='object'){if(t.two)ids.push('two');else ids.push('c:'+t.k);continue}
+    // 過去の馬の記録は称号の文字列
+    for(const cr of CROWNS){if(t===cr.two)ids.push('two');else if(t===cr.ttl||t.startsWith(cr.ttl+'('))ids.push('c:'+cr.k)}
+  }
+  [[1,'p1'],[5,'p5'],[10,'p10'],[50,'p50']].forEach(([oku,id])=>{if(prize>=oku*10000)ids.push(id)});
+  if(set===6)ids.push('set6');
+  if(why==='age')ids.push('age9');
+  return ids;
+}
+const today=()=>{const d=new Date();return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`};
+// いまの馬で新しく達成した実績を記録し、その称号の一覧を返す
+function checkAch(atFinish){
+  const A=loadAch(),got=achIds(G.hist||[],{titles:G.titles||[],prize:G.prize,set:atFinish?G.set:null,why:atFinish?G.why:null}).filter(id=>!A[id]&&ACH_BY[id]);
+  got.forEach(id=>A[id]={d:today(),h:G.name});
+  if(got.length){saveAch(A);G.achs=[...(G.achs||[]),...got];got.forEach(id=>addLog(`実績解除「${ACH_BY[id][2]}」`,true))}
+  return got.map(id=>ACH_BY[id][2]);
+}
+// 実績ができる前に引退した馬の分も、過去の馬一覧から付与する
+function backfillAch(){
+  const A=loadAch();let ch=false;
+  for(const R of loadStable().slice().reverse())for(const id of achIds(R.hist||[],{titles:R.titles||[],prize:R.prize||0,set:R.set,why:R.why}))if(!A[id]&&ACH_BY[id]){A[id]={d:R.date||'',h:R.name};ch=true}
+  if(ch)saveAch(A);
+}
+const achUp=list=>list.map(n=>`<span class="achup">実績解除「${esc(n)}」</span>`).join('');
+async function achCI(list,delay){if(!list.length)return;await pause(delay);for(const n of list)await showCI({level:'gold',text:'実績解除!!',sub:n},true)}
+function viewAch(back){
+  const A=loadAch(),n=ACH.filter(a=>A[a[0]]).length;
+  const cats=[...new Set(ACH.map(a=>a[1]))];
+  stage(`<h2>馬主の実績</h2>
+    <p class="lead">大記録を達成すると称号を獲得します。馬が変わっても残ります。<b>${n} / ${ACH.length}</b> 獲得</p>
+    <div class="achbar"><i style="width:${Math.round(n/ACH.length*100)}%"></i></div>
+    ${cats.map(c=>`<h3 class="sec">${c}</h3><div class="achs">${ACH.filter(a=>a[1]===c).map(([id,,nm,cond])=>{const g=A[id];return `<div class="ach ${g?'on':'off'}"><h4>${g?'':'🔒 '}${esc(nm)}</h4><p>${esc(cond)}</p>${g?`<p class="when">${esc(g.d)}　${esc(g.h)}</p>`:''}</div>`}).join('')}</div>`).join('')}
+    <div class="row"><button class="btn" id="bk" data-primary>戻る</button></div>`);
+  $('#bk').onclick=back||title;
+}
 
 // 設定（1〜6）：パチスロと同じく台ごと（ここでは馬ごと）に秘密で決まる。低設定が多く、設定6はまれ
 // 伸びの期待値は設定1で約97%、設定6で約112%（実機の機械割 約97%〜110%前後にならう）。+10以上の出やすさは約2.6倍差
@@ -659,6 +775,7 @@ const toTop=()=>{const st=$('#stage');if(st.getBoundingClientRect().top<0)st.scr
 const stage=h=>{$('#stage').innerHTML=h;renderCard();toTop();$('#fxb').focus({preventScroll:true})};
 
 /* ---------- タイトル ---------- */
+const YT_URL='https://www.youtube.com/channel/UCSQg9DoiAdKOVOVwi5SFzGA';
 function title(){
   const sv=load();
   const cont=sv&&!sv.done;
@@ -681,6 +798,8 @@ function title(){
       <li>レースを勝つと「勝利ボーナススロット」で能力アップ（重賞・G1ほど伸びやすい）。2〜3着でも少し伸びます。</li>
       <li>未勝利戦は3歳の7〜9月まで。その後は未勝利のまま1勝クラスに格上挑戦し、3歳の終わりまでに勝てなければ引退です。</li>
       <li>5歳の終わりから毎年、引退か現役続行かを選択。9歳の終わりで引退です。</li>
+      <li>レース選びのカードには、勝ち負けの目安との差（届いている＝緑、あと20以内＝黄、足りない＝赤）と、能力から計算した単勝オッズ・人気が出ます。</li>
+      <li>G1制覇や三冠、生涯賞金などの大記録を達成すると「馬主の実績」として称号を獲得。馬が変わっても残ります。</li>
     </ul>
     <div class="namebox">
       <div class="row"><label class="fld"><span>冠名（次の馬にも引き継がれます）</span><input type="text" id="cr" maxlength="6" placeholder="例：ハヤテ" autocomplete="off"></label><label class="chk"><input type="checkbox" id="uc"> 冠名を使う</label></div>
@@ -688,13 +807,15 @@ function title(){
       <p class="pv">馬名：<b id="pv"></b> <span class="note" id="pc"></span> <span class="err" id="er"></span></p>
     </div>
     <div class="row"><button class="btn" id="go" data-primary>${cont?'新しく生産する':'生産する'}</button>${cont?`<button class="btn red" id="cn">続きから（${esc(sv.name)}・${sv.age}歳）</button>`:''}</div>
-    <div class="row"><button class="btn ghost" id="stb">過去の馬一覧（${loadStable().length}頭）</button></div>
+    <div class="row"><button class="btn ghost" id="stb">過去の馬一覧（${loadStable().length}頭）</button><button class="btn ghost" id="acb">馬主の実績（${ACH.filter(a=>loadAch()[a[0]]).length}/${ACH.length}）</button></div>
+    <div class="row"><a class="btn red yt" href="${YT_URL}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 17" aria-hidden="true"><rect width="24" height="17" rx="4" fill="#fff"/><path d="M9.5 4.5v8l7-4z" fill="#d7263d"/></svg>おうまちゃんのYouTubeチャンネル</a></div>
     <details class="sepanel"><summary>サウンド設定・試聴</summary>
       <div class="row"><label class="chk"><input type="checkbox" id="seon" ${SE.on?'checked':''}> 効果音を鳴らす</label><label>音量 <input type="range" id="sevol" min="0" max="1" step="0.05" value="${SE.vol}"></label></div>
       <div class="row sebtns">${SE_LIST.map(([k,n])=>`<button class="btn ghost" data-se="${k}">${n}</button>`).join('')}</div>
       <p class="note">音はすべてブラウザで合成しています。期待度の高い音ほど、良い結果のときにしか鳴りません。</p></details>
     <p class="note">進行と過去の馬は、このブラウザに自動保存されます。</p>`);
   $('#stb').onclick=()=>viewStable();
+  $('#acb').onclick=()=>viewAch();
   $('#seon').onchange=e=>{SE.setOn(e.target.checked);syncSeb()};
   $('#sevol').oninput=e=>SE.setVol(+e.target.value);
   document.querySelectorAll('[data-se]').forEach(b=>b.onclick=()=>{SE.unlock();sePlay(b.dataset.se)});
@@ -930,10 +1051,10 @@ const chanceTag=r=>{const p=entryChance(r);return r.classic&&(G.rights||[]).incl
 const condTag=r=>`${COND[r.cond]||""}${r.fem?'・牝馬限定':''}${r.classic?'・クラシック':''}`;
 function raceInfo(r){
   const kin=G.sex==='F'&&!r.fem;
-  return `<div class="info"><div><span>コース</span><strong>${courseTxt(r)}</strong></div><div><span>適性（判明分）</span><strong>${aptTag(r)}</strong></div><div><span>時期</span><strong>${G.age}歳 ${QN[G.q]}</strong></div><div><span>1着賞金</span><strong>${yen(r.prize)}</strong></div><div><span>出走頭数</span><strong>${r.field}頭</strong></div><div><span>勝ち負けの目安</span><strong>総合${r.aim}</strong></div><div><span>${esc(G.name)}の総合</span><strong>${total(G.st)}</strong></div>${kin?'<div><span>斤量</span><strong>牝馬 −2kg</strong></div>':''}</div>`;
+  return `<div class="info"><div><span>コース</span><strong>${courseTxt(r)}</strong></div><div><span>適性（判明分）</span><strong>${aptTag(r)}</strong></div><div><span>時期</span><strong>${G.age}歳 ${QN[G.q]}</strong></div><div><span>1着賞金</span><strong>${yen(r.prize)}</strong></div><div><span>出走頭数</span><strong>${r.field}頭</strong></div><div class="${gapCls(r)}"><span>勝ち負けの目安</span><strong>総合${r.aim}</strong></div><div class="${gapCls(r)}"><span>${esc(G.name)}の総合</span><strong>${total(G.st)}</strong><span>${gapTxt(r)}</span></div><div><span>単勝オッズ（予想）</span><strong>${oddsOf(r).odds.toFixed(1)}倍・${oddsOf(r).pop}番人気</strong></div>${kin?'<div><span>斤量</span><strong>牝馬 −2kg</strong></div>':''}</div>`;
 }
 function raceCard(o,i,prim){
-  return `<button class="rc ${o.grade==='INT'?'int':''}" data-i="${i}" ${prim?`data-primary data-label="おすすめ：${esc(o.name)}"`:''}><span class="gb ${o.grade}">${GLABEL[o.grade]}</span>${o.series?`<span class="crown">${esc(o.series.k)}${o.series.legs.length>1?`・${o.series.legs.length}連戦`:''}</span>`:''}${prim?'<span class="ok">おすすめ</span>':''}${o.series&&lacks(o)?'<span class="lo">能力不足</span>':''}<h3>${esc(o.name)}</h3>${o.series?`<span class="sub">${crownLine(o.series.k)}</span>`:''}<span class="course">${courseTxt(o)}（${DCAT[dcat(o.dist)]}）<span class="sub">　${aptTag(o)}</span></span><span class="sub">${o.country?`開催国：${esc(o.country)}`:condTag(o)}</span><span>1着賞金 <b>${yen(o.prize)}</b></span><span class="sub">${o.field}頭立て・<span style="white-space:nowrap">勝ち負けの目安 総合${o.aim}</span></span>${chanceTag(o)}</button>`;
+  return `<button class="rc ${o.grade==='INT'?'int':''}" data-i="${i}" ${prim?`data-primary data-label="おすすめ：${esc(o.name)}"`:''}><span class="gb ${o.grade}">${GLABEL[o.grade]}</span>${o.series?`<span class="crown">${esc(o.series.k)}${o.series.legs.length>1?`・${o.series.legs.length}連戦`:''}</span>`:''}${prim?'<span class="ok">おすすめ</span>':''}${o.series&&lacks(o)?'<span class="lo">能力不足</span>':''}<h3>${esc(o.name)}</h3>${o.series?`<span class="sub">${crownLine(o.series.k)}</span>`:''}<span class="course">${courseTxt(o)}（${DCAT[dcat(o.dist)]}）<span class="sub">　${aptTag(o)}</span></span><span class="sub">${o.country?`開催国：${esc(o.country)}`:condTag(o)}</span><span>1着賞金 <b>${yen(o.prize)}</b></span><span class="sub">${o.field}頭立て</span>${gapTag(o)}<span class="odds">${oddsTxt(o)}</span>${chanceTag(o)}</button>`;
 }
 const byGrade=(a,b)=>GRADES[a.grade].mean-GRADES[b.grade].mean;
 // 3歳はクラシック路線をおすすめにする
@@ -1077,6 +1198,7 @@ async function runRace(r){
     }
   }
   G.prize+=cbonus;
+  const achNew=stop?[]:checkAch(false);
   if(G.series){G.series.last=pos;G.series.i++;if(G.series.i>=G.series.legs.length||stop||G.rest>0||G.retire)G.series=null}
   G.opts=null;
   if(pos===1){G.step='bonus';G.bonus={g:r.grade,name:r.name}}else G.step=G.series?'race':'next';
@@ -1120,7 +1242,7 @@ async function runRace(r){
   const cm=stop?`${nm}はレース中の故障で競走を中止しました。`:pos===1?`${nm}、${top}1着でゴール！${intl?' 日本馬が世界の頂点に！':''}`:pos<=3?`${nm}は${pos}着。惜しくも届かず。`:pos<=5?`${nm}は${pos}着で掲示板確保。`:`${nm}は${pos}着。今回は相手が強かった。`;
   const show=order.filter(h=>!(h.me&&stop)).slice(0,5);if(!stop&&pos>5)show.push(me);
   $('#stage').innerHTML=`<h2>${esc(r.name)} 結果</h2>
-    <div class="row"><span class="big1">${stop?'中止':pos+'着'}</span><div><p class="lead">${cm}</p><p class="lead">${earn?`賞金 <b>${yen(earn)}</b> 獲得`:'賞金なし'}${promo?`<br><b class="delta">${promo}</b>`:''}${exp?`<br><span class="delta">${exp}</span>`:''}${pos===1?'<br><b>次は勝利ボーナススロット！</b>':''}</p></div></div>
+    <div class="row"><span class="big1">${stop?'中止':pos+'着'}</span><div><p class="lead">${cm}</p><p class="lead">${earn?`賞金 <b>${yen(earn)}</b> 獲得`:'賞金なし'}${promo?`<br><b class="delta">${promo}</b>`:''}${exp?`<br><span class="delta">${exp}</span>`:''}${achNew.length?`<br>${achUp(achNew)}`:''}${pos===1?'<br><b>次は勝利ボーナススロット！</b>':''}</p></div></div>
     ${injHtml(j,'レース後、')}
     ${hn?`<div class="hintbox"><b>厩舎コメント（${courseTxt(r)}）</b><br>${hn.txt}${hn.rv.length?`<br><b>${hn.rv.join('／')}</b>`:''}</div>`:''}
     <table class="res"><thead><tr><th>着</th><th>馬名</th><th style="text-align:right">着差</th><th style="text-align:right">総合</th></tr></thead><tbody>
@@ -1132,6 +1254,7 @@ async function runRace(r){
   if(earn)SE.play('coins',clamp(Math.round(Math.log10(earn+1)*4)-4,2,24),pos===1?1.6:.4);
   if(promo&&!stop)setTimeout(()=>SE.play('promo'),pos===1?2300:700);
   if(j&&!stop)setTimeout(()=>SE.play('injury'),2900);
+  achCI(achNew,pos===1?3200:1400);
 }
 
 /* ---------- 引退判断 ---------- */
@@ -1154,7 +1277,7 @@ function finish(why){
   ensureApt();
   G.done=true;G.why=why;
   let stored=true;
-  if(!G.archived){SE.play('retire');addLog(why==='age'?'9歳で引退':why==='inj'?'故障により引退':why==='maiden'?'未勝利のまま引退':'引退');const L=loadStable();L.unshift(record(why));stored=saveStable(L);G.archived=true}
+  if(!G.archived){SE.play('retire');addLog(why==='age'?'9歳で引退':why==='inj'?'故障により引退':why==='maiden'?'未勝利のまま引退':'引退');const L=loadStable();L.unshift(record(why));stored=saveStable(L);G.achNewF=checkAch(true);G.archived=true;setTimeout(()=>achCI(G.achNewF,1200),0)}
   save();
   const [w1,w2,w3]=G.rec;
   const msg=why==='maiden'?'3歳のうちに勝ち上がれず、中央競馬を引退することになりました（地方競馬へ移籍）。':why==='age'?'9歳シーズンを走り切り、ターフを去りました。':why==='inj'?`${esc(G.retire)}。ターフを去ることになりました。`:'お疲れさまでした。';
@@ -1164,15 +1287,17 @@ function finish(why){
     <div class="info"><div><span>通算成績</span><strong>${G.runs}戦${w1}勝</strong></div><div><span>着度数</span><strong>${w1}-${w2}-${w3}-${G.runs-w1-w2-w3}</strong></div><div><span>最終総合</span><strong>${total(G.st)}</strong></div><div><span>性別</span><strong>${SEX[G.sex]}馬</strong></div><div><span>適性</span><strong>${aptTxt(G.apt)}</strong></div><div><span>成長型</span><strong>${TYPE[G.type]}（限界${G.limit}歳）</strong></div><div><span>設定</span><strong>設定${setOf()}</strong></div><div><span>当たり（+10以上）</span><strong>${G.hits||0}回 / ${G.spins}回</strong></div><div><span>故障</span><strong>${G.inj||0}回</strong></div></div>
     ${titleList(G.titles).length?`<p class="lead">${titleList(G.titles).map(t=>`<span class="ttl">${esc(t)}</span>`).join('')}</p>`:''}
     <p class="lead"><b>主な勝ち鞍：</b>${G.wins.length?G.wins.map(esc).join('、'):'重賞勝ちなし'}</p>
+    ${(G.achs||[]).length?`<p class="lead"><b>この馬で獲得した実績：</b><br>${achUp((G.achs||[]).filter(id=>ACH_BY[id]).map(id=>ACH_BY[id][2]))}</p>`:''}
     <h3 class="sec">馬柱（全${(G.hist||[]).length}戦・左が最新）</h3>
     ${pastHtml(G)}
-    <div class="row"><button class="btn ghost" id="mk">馬柱を画像にする</button><button class="btn ghost" id="stb">過去の馬一覧</button></div>
+    <div class="row"><button class="btn ghost" id="mk">馬柱を画像にする</button><button class="btn ghost" id="stb">過去の馬一覧</button><button class="btn ghost" id="acb">馬主の実績</button></div>
     <div id="img"></div>
     ${stored?'<p class="note">この馬は「過去の馬一覧」に保存されました。</p>':'<p class="note">保存容量がいっぱいのため、一覧に保存できませんでした。</p>'}
     <div class="row"><button class="btn" id="again" data-primary>新しい馬を生産する</button></div>`);
   const R=record(why);
   $('#mk').onclick=()=>showImg(R);
   $('#stb').onclick=()=>viewStable();
+  $('#acb').onclick=()=>viewAch(()=>finish(G.why||'choice'));
   $('#again').onclick=()=>{G=null;try{localStorage.removeItem(KEY)}catch(e){}title()};
 }
 
@@ -1356,6 +1481,7 @@ function syncFx(){
 setTimeout(getDL,0);
 new MutationObserver(syncFx).observe($('#stage'),{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});
 fxb.onclick=()=>{const t=fxb._t;if(t&&!t.disabled)t.click()};
+backfillAch();
 title();
 }
 </script>
