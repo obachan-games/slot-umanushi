@@ -99,6 +99,7 @@ h3.sec{font-size:22px;margin-top:6px}
 .apt>span{color:var(--mut);padding-right:6px;white-space:nowrap}
 .apt i{font-style:normal;text-align:center;background:var(--soft);border-radius:8px;padding:3px 0;font-weight:900;font-size:15px;color:var(--mut)}
 .apt i small{display:block;font-size:11px;font-weight:700}
+.apt>span.aptnote{white-space:normal;padding-left:6px;font-size:11px;line-height:1.3}
 .apt i.k{color:var(--ink);background:light-dark(#fff4cc,#2c2a12)}
 .hintbox{background:light-dark(#eef7f1,#14271d);border-left:5px solid #2f9e6b;padding:10px 14px;border-radius:10px;font-size:15px}
 .course{font-weight:700}
@@ -113,7 +114,7 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .col{width:112px;flex:none;border-right:1px solid light-dark(#999,#3c5247);display:grid;grid-template-rows:auto auto auto auto auto auto auto auto auto auto;text-align:center;font-size:12px}
 .col:last-child{border-right:0}
 .col>div{padding:3px 4px;border-bottom:1px dotted light-dark(#bbb,#2f4439);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.col .c-n{font-weight:900;font-size:13px}
+.col .c-n{font-weight:900;font-size:13px;white-space:normal;overflow-wrap:anywhere;line-height:1.2;height:calc(2.4em + 6px);display:flex;align-items:center;justify-content:center}
 .col .c-p{font-family:"Dela Gothic One";font-size:30px;line-height:1.1}
 .col .c-p small{font-size:12px;font-family:inherit}
 .col.p1{background:light-dark(#fde8eb,#2b1418)}.col.p1 .c-p{color:light-dark(#d7263d,#ff6b7d)}
@@ -132,7 +133,8 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .sepanel .row{gap:8px;margin-top:8px}
 .sebtns button{min-height:40px;padding:6px 12px;font-size:14px}
 .sepanel input[type=range]{width:160px;vertical-align:middle}
-.cw span{display:inline-block;margin-right:8px;color:var(--mut);white-space:nowrap}
+.facts dt.cwt{grid-column:1/-1;margin-top:4px}.facts dd.cwd{grid-column:1/-1;white-space:normal;text-align:left;line-height:1.6}
+.cw span{display:inline-block;max-width:100%;margin-right:8px;color:var(--mut);overflow-wrap:anywhere}
 .cw span::before{content:'－'}.cw span.on{color:var(--red);font-weight:900}.cw span.on::before{content:'◎'}
 .rc .crown{display:inline-block;background:linear-gradient(90deg,#b07800,#f2b705);color:#1b1300;font-weight:900;border-radius:6px;padding:1px 8px;font-size:13px}
 .gap{display:grid;gap:1px;font-size:14px;font-weight:900;border-radius:10px;padding:6px 10px}
@@ -185,6 +187,7 @@ a.btn{display:inline-flex;align-items:center;min-height:44px;padding:10px 22px;b
 .lane b{position:absolute;left:-30px;top:1px;width:22px;height:18px;border-radius:4px;font-size:11px;display:grid;place-items:center;background:#fff;color:#222}
 .horse{position:absolute;top:2px;width:30px;height:16px;border-radius:8px 10px 6px 6px;background:#4a2e1b;color:#fff;font-size:10px;display:grid;place-items:center;transform:translateX(-50%);transition:none}
 .lane.me{background:rgba(255,216,77,.25)}.lane.me .horse{background:var(--gold);color:#2a1d00;font-weight:900;box-shadow:0 0 0 2px #fff}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .res{width:100%;border-collapse:collapse;font-size:15px}
 .res th,.res td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
 .res td.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -193,7 +196,7 @@ a.btn{display:inline-flex;align-items:center;min-height:44px;padding:10px 22px;b
 .info{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .info div{background:var(--soft);border-radius:12px;padding:10px 12px}
 .info div span{display:block;color:var(--mut);font-size:13px}
-.info div strong{font-size:20px;white-space:nowrap}
+.info div strong{font-size:20px;overflow-wrap:anywhere}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
 .rc{background:var(--soft);border:3px solid transparent;border-radius:16px;padding:16px;text-align:left;display:grid;gap:6px;color:var(--ink);min-height:auto;box-shadow:0 4px 0 var(--line)}
 .rc:hover{border-color:var(--gold)}
@@ -394,7 +397,7 @@ function seriesOpts(){
 function crownHtml(){
   if(!G.hist)return'';
   return CROWNS.filter(cr=>(!cr.sex||cr.sex===G.sex)&&cr.age(G.age)&&(crownProg(cr).some(Boolean)||(cr.classic&&G.age===3&&!G.done)))
-    .map(cr=>`<dt>${cr.k}</dt><dd>${crownLine(cr.k)}</dd>`).join('');
+    .map(cr=>`<dt class="cwt">${cr.k}</dt><dd class="cwd">${crownLine(cr.k)}</dd>`).join('');
 }
 // ---- 適性（距離・馬場）----
 const DCAT=['短距離','マイル','中距離','長距離'],DSHORT=['短','マイル','中','長'];
@@ -782,7 +785,7 @@ function renderCard(){
   <div class="tot"><span>総合</span><span class="num">${t}</span></div>
   <dl class="facts"><dt>状態</dt><dd class="${G.rest||G.retire?'warn':''}">${cond}</dd><dt>戦績</dt><dd>${G.runs}戦${w1}勝 (${w1}-${w2}-${w3}-${out})</dd><dt>獲得賞金</dt><dd>${yen(G.prize)}</dd>${!G.done&&G.age===3&&(G.rights||[]).length?`<dt>優先出走権</dt><dd>${G.rights.join('・')}</dd>`:''}${crownHtml()}<dt>調教</dt><dd>${G.spins} 回</dd><dt>成長型</dt><dd>${G.done?TYPE[G.type]:'？？？'}</dd><dt>設定</dt><dd>${G.done?`<b>設定${setOf()}</b>`:'？？？'}</dd><dt>当たり回数</dt><dd>${G.hits||0}回 / ${G.spins}回 <span class="note">（+10以上）</span></dd></dl>
   <div class="apt"><span>距離</span>${[0,1,2,3].map(c=>`<i class="${known('d',c)?'k':''}"><small>${DSHORT[c]}</small>${known('d',c)?dMark(G.apt,c):'？'}</i>`).join('')}</div>
-  <div class="apt"><span>馬場</span>${['T','D'].map(x=>`<i class="${known('s',x)?'k':''}"><small>${SURF[x]}</small>${known('s',x)?sMark(G.apt,x):'？'}</i>`).join('')}<span class="note" style="padding-left:6px">同じ区分を2回走ると判明</span></div>`;
+  <div class="apt"><span>馬場</span>${['T','D'].map(x=>`<i class="${known('s',x)?'k':''}"><small>${SURF[x]}</small>${known('s',x)?sMark(G.apt,x):'？'}</i>`).join('')}<span class="note aptnote">同じ区分を2回走ると判明</span></div>`;
   $('#log').innerHTML=G.log.length?G.log.map(l=>`<li class="${l.win?'win':''}"><span>${esc(l.w)}</span><b>${esc(l.t)}</b></li>`).join(''):'<li><span>まだ記録はありません</span></li>';
   $('#chips').innerHTML=`<span class="chip">${G.age}歳 ${QN[G.q]}</span><span class="chip">総合 ${t}</span><span class="chip">賞金 ${yen(G.prize)}</span>`;
 }
@@ -1319,20 +1322,23 @@ function finish(why){
 
 /* ---------- 馬柱 ---------- */
 const gTag=g=>GLABEL[g]?`<span class="gb ${g}">${GLABEL[g]}</span>`:`<span class="cls">${esc(g)}</span>`;
+// 馬柱のマスに収まる文字の大きさ（全角1・半角0.55として幅を見積もる）
+const fitFs=(t,base,w=102)=>{const u=[...String(t)].reduce((a,c)=>a+(c.charCodeAt(0)<0x2000?.58:1),0);return Math.max(8,Math.min(base,Math.floor(w/u)))};
+const fitCell=(t,base=12)=>`<div style="font-size:${fitFs(t,base)}px" title="${esc(t)}">${esc(t)}</div>`;
 function pastHtml(R){
   const H=(R.hist||[]).slice().reverse();
   if(!H.length)return'<p class="note">出走記録がありません。</p>';
   return `<div class="hb"><div class="hbin">${H.map(x=>`<div class="col ${x.pos>=1&&x.pos<=3?'p'+x.pos:''}">
-    <div>${x.age}歳 ${QN[x.q]}</div>
-    <div class="c-n" title="${esc(x.name)}">${esc(x.name)}</div>
+    ${fitCell(`${x.age}歳 ${QN[x.q]}`)}
+    <div class="c-n" title="${esc(x.name)}" style="font-size:${Math.min(13,fitFs(x.name,13,200))}px">${esc(x.name)}</div>
     <div>${gTag(x.grade)}</div>
-    <div>${SURF1[x.surf]}${x.dist}${x.country?' '+esc(x.country):''}</div>
-    <div>${x.field}頭 ${x.no}番</div>
+    ${fitCell(`${SURF1[x.surf]}${x.dist}${x.country?' '+x.country:''}`)}
+    ${fitCell(`${x.field}頭 ${x.no}番`)}
     <div class="c-p">${x.pos?`${x.pos}<small>着</small>`:'<small>中止</small>'}</div>
-    <div>${x.pos===1?'2着と':'勝ち馬と'} ${esc(x.mg||'')}</div>
-    <div title="${esc(x.rival||'')}">${x.pos===1?'(':''}${esc(x.rival||'')}${x.pos===1?')':''}</div>
-    <div>総合 ${x.tot}</div>
-    <div>${x.earn?yen(x.earn):'—'}</div></div>`).join('')}</div></div>`;
+    ${fitCell(`${x.pos===1?'2着と':'勝ち馬と'} ${x.mg||''}`)}
+    ${fitCell(x.pos===1?`(${x.rival||''})`:x.rival||'')}
+    ${fitCell(`総合 ${x.tot}`)}
+    ${fitCell(x.earn?yen(x.earn):'—')}</div>`).join('')}</div></div>`;
 }
 // 着順の色（1着赤・2着青・3着緑）：[背景, 数字]
 const PCOL={1:['#fde8eb','#d7263d'],2:['#e6eefc','#2b63c6'],3:['#e3f4ea','#1f8a57']};
