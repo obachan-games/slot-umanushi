@@ -143,6 +143,7 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .odds{font-weight:700}.odds b{font-size:20px}
 .achup{display:inline-block;background:linear-gradient(90deg,#b07800,#f2b705);color:#1b1300;border-radius:6px;padding:1px 8px;font-weight:900;margin:2px 4px 2px 0}
 .achs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-bottom:8px}
+.achs.mini{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}.achs.mini .ach{padding:8px 10px}.achs.mini h4{font-size:15px}.achs.mini p{font-size:12px}
 .ach{border-radius:12px;padding:10px 12px;background:var(--soft);border:2px dashed var(--line)}
 .ach.on{background:linear-gradient(135deg,light-dark(#fff6d6,#2c2610),light-dark(#ffe9a8,#3a2f0c));border:2px solid #f2b705}
 .ach h4{margin:0;font-size:17px}.ach.off h4{color:var(--mut)}
@@ -258,7 +259,7 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let hurry=false,wake=null;
 const sleep=ms=>new Promise(r=>{if(RM||hurry)return r();const t=setTimeout(done,ms);function done(){clearTimeout(t);wake=null;r()}wake=done});
 const KEY='slot-umanushi-v1';
-const APP_VER='2026.12.09d';
+const APP_VER='2026.12.09e';
 // 不具合報告用：直近のエラーを覚えておく
 const ERRS=[];
 const logErr=m=>{ERRS.push(`${new Date().toLocaleTimeString('ja-JP')} ${String(m).slice(0,200)}`);if(ERRS.length>8)ERRS.shift()};
@@ -515,6 +516,8 @@ const saveStable=l=>{try{localStorage.setItem(SKEY,JSON.stringify(l));return tru
 const AKEY='slot-umanushi-ach';
 const CLASSIC_NAMES=['皐月賞','日本ダービー','菊花賞','桜花賞','オークス','秋華賞'];
 // [id, 分類, 称号, 条件]
+// 国内G1の実際の開催順
+const G1_ORDER=['フェブラリーS','高松宮記念','大阪杯','桜花賞','皐月賞','天皇賞(春)','NHKマイルC','ヴィクトリアマイル','オークス','日本ダービー','安田記念','宝塚記念','スプリンターズS','秋華賞','菊花賞','天皇賞(秋)','エリザベス女王杯','マイルCS','ジャパンC','チャンピオンズC','阪神JF','朝日杯FS','有馬記念','ホープフルS'];
 const ACH=[
  ['win1','勝ち上がり','はじめの一歩','初勝利を挙げる'],
  ['graded','勝ち上がり','重賞ウィナー','重賞（G3以上）を勝つ'],
@@ -537,6 +540,11 @@ const ACH=[
  ['age9','その他','鉄の馬','9歳まで走り切って引退する'],
  ['g1x5','その他','G1・5勝','1頭でG1を5勝する（海外G1も含む）'],
  ['unbeaten','その他','無敗のG1馬','デビューから負けなしでG1を勝つ'],
+ ['u:牡馬三冠','その他','無敗の三冠馬','デビューから負けなしで牡馬三冠を達成する'],
+ ['u:牝馬三冠','その他','無敗の牝馬三冠','デビューから負けなしで牝馬三冠を達成する'],
+ // 各G1の制覇（国内は開催順、海外は時期順）
+ ...RACES.filter(r=>r[2]==='G1').sort((a,b)=>G1_ORDER.indexOf(a[0])-G1_ORDER.indexOf(b[0])).map(r=>['r:'+r[0],'国内G1',r[0],`${r[0]}を勝つ`]),
+ ...INTL.flat().map(r=>['r:'+r[0],'海外G1',r[0],`${r[0]}（${r[1]}）を勝つ`]),
 ];
 const ACH_BY=Object.fromEntries(ACH.map(a=>[a[0],a]));
 const loadAch=()=>{try{return JSON.parse(localStorage.getItem(AKEY)||'{}')||{}}catch(e){return{}}};
@@ -550,7 +558,10 @@ function achIds(h,{titles=[],prize=0,set=null,why=null}){
   if(W.some(x=>CLASSIC_NAMES.includes(x.name)))ids.push('classic');
   if(W.some(x=>x.grade==='INT'))ids.push('intl');
   if(W.filter(isG1).length>=5)ids.push('g1x5');
-  if(h.length&&h.every(x=>x.pos===1)&&W.some(isG1))ids.push('unbeaten');
+  const firstIdx=f=>h.findIndex(x=>x.pos===1&&f(x)),allWin=i=>i>=0&&h.slice(0,i+1).every(x=>x.pos===1);
+  if(allWin(firstIdx(isG1)))ids.push('unbeaten');
+  for(const k of ['牡馬三冠','牝馬三冠']){const cr=CROWN_BY[k],i=h.findIndex(x=>x.pos===1&&x.age===3&&x.name===cr.races[2]);if(allWin(i)&&cr.races.every(n=>h.some(x=>x.pos===1&&x.age===3&&x.name===n)))ids.push('u:'+k)}
+  W.filter(isG1).forEach(x=>ids.push('r:'+x.name));
   for(const t of titles){
     if(typeof t==='object'){if(t.two)ids.push('two');else ids.push('c:'+t.k);continue}
     // 過去の馬の記録は称号の文字列
@@ -559,7 +570,7 @@ function achIds(h,{titles=[],prize=0,set=null,why=null}){
   [[1,'p1'],[5,'p5'],[10,'p10'],[50,'p50']].forEach(([oku,id])=>{if(prize>=oku*10000)ids.push(id)});
   if(set===6)ids.push('set6');
   if(why==='age')ids.push('age9');
-  return ids;
+  return [...new Set(ids)];
 }
 const today=()=>{const d=new Date();return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`};
 // いまの馬で新しく達成した実績を記録し、その称号の一覧を返す
@@ -583,7 +594,7 @@ function viewAch(back){
   stage(`<h2>馬主の実績</h2>
     <p class="lead">大記録を達成すると称号を獲得します。馬が変わっても残ります。<b>${n} / ${ACH.length}</b> 獲得</p>
     <div class="achbar"><i style="width:${Math.round(n/ACH.length*100)}%"></i></div>
-    ${cats.map(c=>`<h3 class="sec">${c}</h3><div class="achs">${ACH.filter(a=>a[1]===c).map(([id,,nm,cond])=>{const g=A[id];return `<div class="ach ${g?'on':'off'}"><h4>${g?'':'🔒 '}${esc(nm)}</h4><p>${esc(cond)}</p>${g?`<p class="when">${esc(g.d)}　${esc(g.h)}</p>`:''}</div>`}).join('')}</div>`).join('')}
+    ${cats.map(c=>{const L=ACH.filter(a=>a[1]===c);return `<h3 class="sec">${c} <span class="sub">${L.filter(a=>A[a[0]]).length} / ${L.length}</span></h3><div class="achs ${c.endsWith('G1')?'mini':''}">${L.map(([id,,nm,cond])=>{const g=A[id];return `<div class="ach ${g?'on':'off'}"><h4>${g?'':'🔒 '}${esc(nm)}</h4><p>${esc(cond)}</p>${g?`<p class="when">${esc(g.d)}　${esc(g.h)}</p>`:''}</div>`}).join('')}</div>`}).join('')}
     <div class="row"><button class="btn" id="bk" data-primary>戻る</button></div>`);
   $('#bk').onclick=back||title;
 }
