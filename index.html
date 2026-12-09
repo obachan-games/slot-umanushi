@@ -59,6 +59,7 @@ aside{display:grid;gap:20px;align-content:start}
 .log li{padding:6px 0;border-bottom:1px solid var(--line);display:flex;gap:8px}
 .log li span{color:var(--mut);white-space:nowrap}
 .log li.win b{color:var(--red)}
+.log li.rh{display:grid;gap:2px}.log li.rh small.g{margin-left:8px;color:#b07800;font-weight:900}
 #stage{min-height:520px;display:flex;flex-direction:column;gap:16px}
 #stage h2{font-size:clamp(26px,3.6vw,40px);text-wrap:balance}
 .lead{font-size:17px;margin:0}
@@ -206,7 +207,7 @@ a.btn{display:inline-flex;align-items:center;min-height:44px;padding:10px 22px;b
 .rc{background:var(--soft);border:3px solid transparent;border-radius:16px;padding:16px;text-align:left;display:grid;gap:6px;color:var(--ink);min-height:auto;box-shadow:0 4px 0 var(--line)}
 .rc:hover{border-color:var(--gold)}
 .rc .gb{justify-self:start;font-family:"Dela Gothic One";font-size:14px;padding:2px 10px;border-radius:6px;color:#fff}
-.gb.OP{background:#3b6fd1}.gb.G3{background:#2f9e6b}.gb.G2{background:#d7263d}.gb.G1{background:linear-gradient(135deg,#f9d423,#e8a100);color:#3a2700!important}
+.gb.OP{background:#3b6fd1}.gb.G3{background:#2f9e6b}.gb.G2{background:#d7263d}.gb.G1,.gb.LG1{background:linear-gradient(135deg,#f9d423,#e8a100);color:#3a2700!important}.gb.J1{background:linear-gradient(135deg,#ffb347,#e06c00);color:#2a1400!important}
 .rc h3{font-size:22px}
 .delta{color:#2f9e6b;font-weight:900}.delta.neg{color:var(--red)}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:20px;align-items:center}
@@ -232,7 +233,7 @@ input[type=text]{font:inherit;font-size:16px;padding:10px 14px;border-radius:12p
   <section class="panel" id="stage" aria-live="polite"><p class="lead">読み込み中…</p></section>
   <aside>
     <div class="panel" id="card"></div>
-    <div class="panel log"><h3>戦績ログ</h3><ol id="log"></ol></div>
+    <div class="panel log"><h3 id="logh">戦績ログ</h3><ol id="log"></ol></div>
   </aside>
 </main>
 <div class="fx"><button class="btn" id="fxb" disabled>…</button></div>
@@ -259,7 +260,7 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let hurry=false,wake=null;
 const sleep=ms=>new Promise(r=>{if(RM||hurry)return r();const t=setTimeout(done,ms);function done(){clearTimeout(t);wake=null;r()}wake=done});
 const KEY='slot-umanushi-v1';
-const APP_VER='2026.12.09e';
+const APP_VER='2026.12.09f';
 // 不具合報告用：直近のエラーを覚えておく
 const ERRS=[];
 const logErr=m=>{ERRS.push(`${new Date().toLocaleTimeString('ja-JP')} ${String(m).slice(0,200)}`);if(ERRS.length>8)ERRS.shift()};
@@ -297,6 +298,10 @@ const FEM_OFF=10; // 牝馬限定戦は相手がやや弱い
 const HARD={cls:[42,42,42,42],g:{OP:40,G3:43,G2:47,G1:52,INT:52}};
 CLASSES.forEach((c,i)=>{c.mean+=HARD.cls[i];c.aim+=HARD.cls[i]});
 for(const k in HARD.g){GRADES[k].mean+=HARD.g[k];GRADES[k].aim+=HARD.g[k]}
+// 地方の交流G1：J1=JpnI、LG1=地方開催の国際G1（東京大賞典）
+GRADES.J1={mean:GRADES.G1.mean-10,aim:GRADES.G1.aim-10,field:14};GRADES.LG1={...GRADES.J1};
+const TOPG=['G1','INT','J1','LG1'],GRADED=['G3','G2',...TOPG];
+const isTop=g=>TOPG.includes(g);
 // 出走条件: A2=2歳限定, A3=3歳限定, U3=3歳以上, U4=4歳以上
 // [レース名, 四半期(0=1〜3月), 格, 1着賞金(万円), 条件, 追加情報{f:牝馬限定, c:クラシック, t:[優先出走権の対象, 着順]}]
 const SATSUKI=['皐月賞','日本ダービー'],OKA=['桜花賞','オークス'];
@@ -339,10 +344,15 @@ const RACES=[
  ['根岸S',0,'G3',4300,'U4'],['マーチS',0,'G3',4300,'U4'],['ポラリスS',0,'OP',2400,'U4'],['仁川S',0,'OP',2400,'U4'],
  ['アンタレスS',1,'G3',4300,'U4'],['平安S',1,'G3',4300,'U4'],['栗東S',1,'OP',2400,'U4'],['ブリリアントS',1,'OP',2400,'U4'],
  ['エルムS',2,'G3',4300,'U3'],['シリウスS',2,'G3',4300,'U3'],['プロキオンS',2,'G3',4300,'U3'],['BSN賞',2,'OP',2400,'U3'],
- ['ステイヤーズS',3,'G2',6200,'U3'],['みやこS',3,'G3',4300,'U3'],['カペラS',3,'G3',4300,'U3'],['ベテルギウスS',3,'OP',2400,'U3']
+ ['ステイヤーズS',3,'G2',6200,'U3'],['みやこS',3,'G3',4300,'U3'],['カペラS',3,'G3',4300,'U3'],['ベテルギウスS',3,'OP',2400,'U3'],
+ // ---- 地方の交流G1（JpnI。東京大賞典は国際G1）。中央馬の枠が少なく出走しにくい ----
+ ['川崎記念',1,'J1',10000,'U4',{loc:'川崎'}],['羽田盃',1,'J1',5000,'A3',{loc:'大井'}],['かしわ記念',1,'J1',8000,'U4',{loc:'船橋'}],['東京ダービー',1,'J1',10000,'A3',{loc:'大井'}],['さきたま杯',1,'J1',8000,'U4',{loc:'浦和'}],
+ ['帝王賞',2,'J1',8000,'U4',{loc:'大井'}],
+ ['ジャパンダートクラシック',3,'J1',7000,'A3',{loc:'大井'}],['マイルCS南部杯',3,'J1',8000,'U3',{loc:'盛岡'}],['JBCクラシック',3,'J1',10000,'U3',{loc:'船橋'}],['JBCスプリント',3,'J1',8000,'U3',{loc:'船橋'}],['JBCレディスクラシック',3,'J1',6000,'U3',{f:1,loc:'船橋'}],
+ ['全日本2歳優駿',3,'J1',4200,'A2',{loc:'川崎'}],['東京大賞典',3,'LG1',10000,'U3',{loc:'大井'}]
 ];
 // コース（芝=T／ダート=D＋距離m）
-const COURSE={'函館2歳S':'T1200','新潟2歳S':'T1600','小倉2歳S':'T1200','札幌2歳S':'T1800','クローバー賞':'T1500','カンナS':'T1200','サウジアラビアRC':'T1600','アルテミスS':'T1600','ファンタジーS':'T1400','京都2歳S':'T2000','京王杯2歳S':'T1400','デイリー杯2歳S':'T1600','東スポ杯2歳S':'T1800','朝日杯FS':'T1600','ホープフルS':'T2000','阪神JF':'T1600','萩S':'T1800','カトレアS':'D1600','シンザン記念':'T1600','フェアリーS':'T1600','京成杯':'T2000','きさらぎ賞':'T1800','共同通信杯':'T1800','クイーンC':'T1600','ファルコンS':'T1400','フラワーC':'T1800','毎日杯':'T1800','弥生賞':'T2000','スプリングS':'T1800','チューリップ賞':'T1600','フィリーズレビュー':'T1400','若駒S':'T2000','すみれS':'T2200','若葉S':'T2000','アネモネS':'T1600','ヒヤシンスS':'D1600','昇竜S':'D1400','皐月賞':'T2000','日本ダービー':'T2400','NHKマイルC':'T1600','桜花賞':'T1600','オークス':'T2400','青葉賞':'T2400','京都新聞杯':'T2200','ニュージーランドT':'T1600','フローラS':'T2000','アーリントンC':'T1600','葵S':'T1200','ユニコーンS':'D1900','プリンシパルS':'T2000','白百合S':'T1800','スイートピーS':'T1800','鳳雛S':'D1800','ラジオNIKKEI賞':'T1800','レパードS':'D1800','セントライト記念':'T2200','神戸新聞杯':'T2400','ローズS':'T1800','紫苑S':'T2000','菊花賞':'T3000','秋華賞':'T2000','フェブラリーS':'D1600','高松宮記念':'T1200','AJCC':'T2200','京都記念':'T2200','中山記念':'T1800','金鯱賞':'T2000','阪神大賞典':'T3000','中山金杯':'T2000','京都金杯':'T1600','東京新聞杯':'T1600','小倉大賞典':'T1800','愛知杯':'T1400','京都牝馬S':'T1400','中山牝馬S':'T1800','白富士S':'T2000','大阪城S':'T1800','洛陽S':'T1600','根岸S':'D1400','マーチS':'D1800','ポラリスS':'D1400','仁川S':'D2000','大阪杯':'T2000','天皇賞(春)':'T3200','ヴィクトリアマイル':'T1600','安田記念':'T1600','宝塚記念':'T2200','マイラーズC':'T1600','京王杯SC':'T1400','目黒記念':'T2500','阪神牝馬S':'T1600','ダービー卿CT':'T1600','新潟大賞典':'T2000','エプソムC':'T1800','鳴尾記念':'T1800','福島牝馬S':'T1800','メイS':'T1800','都大路S':'T1800','谷川岳S':'T1600','アンタレスS':'D1800','平安S':'D1900','栗東S':'D1400','ブリリアントS':'D2100','スプリンターズS':'T1200','札幌記念':'T2000','オールカマー':'T2200','セントウルS':'T1200','七夕賞':'T2000','函館記念':'T2000','小倉記念':'T2000','新潟記念':'T2000','クイーンS':'T1800','巴賞':'T1800','朱鷺S':'T1400','ポートアイランドS':'T1600','エルムS':'D1700','シリウスS':'D2000','プロキオンS':'D1400','BSN賞':'D1800','天皇賞(秋)':'T2000','エリザベス女王杯':'T2200','マイルCS':'T1600','ジャパンC':'T2400','チャンピオンズC':'D1800','有馬記念':'T2500','毎日王冠':'T1800','京都大賞典':'T2400','アルゼンチン共和国杯':'T2500','阪神C':'T1400','府中牝馬S':'T1800','福島記念':'T2000','チャレンジC':'T2000','武蔵野S':'D1600','中日新聞杯':'T2000','ターコイズS':'T1600','オクトーバーS':'T2000','カシオペアS':'T1800','ディセンバーS':'T1800','ステイヤーズS':'T3600','みやこS':'D1800','カペラS':'D1200','ベテルギウスS':'D2000'};
+const COURSE={'函館2歳S':'T1200','新潟2歳S':'T1600','小倉2歳S':'T1200','札幌2歳S':'T1800','クローバー賞':'T1500','カンナS':'T1200','サウジアラビアRC':'T1600','アルテミスS':'T1600','ファンタジーS':'T1400','京都2歳S':'T2000','京王杯2歳S':'T1400','デイリー杯2歳S':'T1600','東スポ杯2歳S':'T1800','朝日杯FS':'T1600','ホープフルS':'T2000','阪神JF':'T1600','萩S':'T1800','カトレアS':'D1600','シンザン記念':'T1600','フェアリーS':'T1600','京成杯':'T2000','きさらぎ賞':'T1800','共同通信杯':'T1800','クイーンC':'T1600','ファルコンS':'T1400','フラワーC':'T1800','毎日杯':'T1800','弥生賞':'T2000','スプリングS':'T1800','チューリップ賞':'T1600','フィリーズレビュー':'T1400','若駒S':'T2000','すみれS':'T2200','若葉S':'T2000','アネモネS':'T1600','ヒヤシンスS':'D1600','昇竜S':'D1400','皐月賞':'T2000','日本ダービー':'T2400','NHKマイルC':'T1600','桜花賞':'T1600','オークス':'T2400','青葉賞':'T2400','京都新聞杯':'T2200','ニュージーランドT':'T1600','フローラS':'T2000','アーリントンC':'T1600','葵S':'T1200','ユニコーンS':'D1900','プリンシパルS':'T2000','白百合S':'T1800','スイートピーS':'T1800','鳳雛S':'D1800','ラジオNIKKEI賞':'T1800','レパードS':'D1800','セントライト記念':'T2200','神戸新聞杯':'T2400','ローズS':'T1800','紫苑S':'T2000','菊花賞':'T3000','秋華賞':'T2000','フェブラリーS':'D1600','高松宮記念':'T1200','AJCC':'T2200','京都記念':'T2200','中山記念':'T1800','金鯱賞':'T2000','阪神大賞典':'T3000','中山金杯':'T2000','京都金杯':'T1600','東京新聞杯':'T1600','小倉大賞典':'T1800','愛知杯':'T1400','京都牝馬S':'T1400','中山牝馬S':'T1800','白富士S':'T2000','大阪城S':'T1800','洛陽S':'T1600','根岸S':'D1400','マーチS':'D1800','ポラリスS':'D1400','仁川S':'D2000','大阪杯':'T2000','天皇賞(春)':'T3200','ヴィクトリアマイル':'T1600','安田記念':'T1600','宝塚記念':'T2200','マイラーズC':'T1600','京王杯SC':'T1400','目黒記念':'T2500','阪神牝馬S':'T1600','ダービー卿CT':'T1600','新潟大賞典':'T2000','エプソムC':'T1800','鳴尾記念':'T1800','福島牝馬S':'T1800','メイS':'T1800','都大路S':'T1800','谷川岳S':'T1600','アンタレスS':'D1800','平安S':'D1900','栗東S':'D1400','ブリリアントS':'D2100','スプリンターズS':'T1200','札幌記念':'T2000','オールカマー':'T2200','セントウルS':'T1200','七夕賞':'T2000','函館記念':'T2000','小倉記念':'T2000','新潟記念':'T2000','クイーンS':'T1800','巴賞':'T1800','朱鷺S':'T1400','ポートアイランドS':'T1600','エルムS':'D1700','シリウスS':'D2000','プロキオンS':'D1400','BSN賞':'D1800','天皇賞(秋)':'T2000','エリザベス女王杯':'T2200','マイルCS':'T1600','ジャパンC':'T2400','チャンピオンズC':'D1800','有馬記念':'T2500','毎日王冠':'T1800','京都大賞典':'T2400','アルゼンチン共和国杯':'T2500','阪神C':'T1400','府中牝馬S':'T1800','福島記念':'T2000','チャレンジC':'T2000','武蔵野S':'D1600','中日新聞杯':'T2000','ターコイズS':'T1600','オクトーバーS':'T2000','カシオペアS':'T1800','ディセンバーS':'T1800','ステイヤーズS':'T3600','みやこS':'D1800','カペラS':'D1200','ベテルギウスS':'D2000','川崎記念':'D2100','羽田盃':'D1800','かしわ記念':'D1600','東京ダービー':'D2000','さきたま杯':'D1400','帝王賞':'D2000','ジャパンダートクラシック':'D2000','マイルCS南部杯':'D1600','JBCクラシック':'D1800','JBCスプリント':'D1000','JBCレディスクラシック':'D1800','全日本2歳優駿':'D1600','東京大賞典':'D2000'};
 
 const COND={A2:'2歳限定',A3:'3歳限定',U3:'3歳以上',U4:'4歳以上'};
 // 海外G1 [レース名, 国, 1着賞金(万円・円換算の目安)]
@@ -371,13 +381,14 @@ const grade=v=>v<=10?'G':v<=40?'F':v<=50?'E':v<=60?'D':v<=70?'C':v<=80?'B':v<=90
 const total=s=>STATS.reduce((a,[k])=>a+s[k],0);
 const yen=m=>{m=Math.round(m);const o=Math.floor(m/10000),r=m%10000;return o?`${o}億${r?r.toLocaleString()+'万':''}円`:`${m.toLocaleString()}万円`};
 const sgn=v=>v>0?'+'+v:v<0?'−'+(-v):'±0';
-const GLABEL={OP:'オープン',G3:'G3',G2:'G2',G1:'G1',INT:'海外G1'};
+const GLABEL={OP:'オープン',G3:'G3',G2:'G2',G1:'G1',INT:'海外G1',J1:'JpnⅠ',LG1:'G1'};
 // ---- 三冠・二冠 ----
 const RBY=Object.fromEntries(RACES.map(r=>[r[0],r]));
 // bonus=達成ボーナス(万円)。古馬三冠はJRAの古馬三冠ボーナスを参考にした額。two=2勝で付く称号
 const CROWNS=[
  {k:'牡馬三冠',ttl:'三冠馬',two:'二冠馬',races:['皐月賞','日本ダービー','菊花賞'],sex:'M',age:a=>a===3,bonus:10000,classic:1},
  {k:'牝馬三冠',ttl:'牝馬三冠',two:'牝馬二冠',races:['桜花賞','オークス','秋華賞'],sex:'F',age:a=>a===3,bonus:10000,classic:1},
+ {k:'ダート三冠',ttl:'ダート三冠馬',two:'ダート二冠',races:['羽田盃','東京ダービー','ジャパンダートクラシック'],age:a=>a===3,bonus:5000,classic:1},
  {k:'春古馬三冠',ttl:'春古馬三冠',races:['大阪杯','天皇賞(春)','宝塚記念'],age:a=>a>=4,bonus:20000},
  {k:'秋古馬三冠',ttl:'秋古馬三冠',races:['天皇賞(秋)','ジャパンC','有馬記念'],age:a=>a>=3,bonus:20000},
  {k:'春秋スプリント',ttl:'春秋スプリント王',races:['高松宮記念','スプリンターズS'],age:a=>a>=4,bonus:5000},
@@ -460,7 +471,7 @@ function fitCourse(){
   return{surf,dist:pick(CDIST[surf][ri(a.lo,a.hi)])};
 }
 // おすすめ：総合が勝ち負けの目安に届くレースのうち、いちばん格上。なければ -1
-const GRANK={OP:0,G3:1,G2:2,G1:3,INT:4};
+const GRANK={OP:0,G3:1,G2:2,G1:3,J1:3,LG1:3,INT:4};
 const grk=o=>o.grade in GRANK?GRANK[o.grade]:-1; // 条件戦は -1
 // おすすめ：総合が目安に届くレースのうち一番格上。ただし、それより格上のレースの目安のほうが総合に近ければ（同じ差でも）格上。
 // どれにも届かなければ一番格下
@@ -521,12 +532,13 @@ const G1_ORDER=['フェブラリーS','高松宮記念','大阪杯','桜花賞',
 const ACH=[
  ['win1','勝ち上がり','はじめの一歩','初勝利を挙げる'],
  ['graded','勝ち上がり','重賞ウィナー','重賞（G3以上）を勝つ'],
- ['g1','勝ち上がり','G1馬主','G1を勝つ（海外G1も含む）'],
+ ['g1','勝ち上がり','G1馬主','G1を勝つ（海外G1・地方のJpnⅠも含む）'],
  ['classic','勝ち上がり','クラシックホース','クラシック（皐月賞・日本ダービー・菊花賞・桜花賞・オークス・秋華賞）を勝つ'],
  ['intl','勝ち上がり','世界制覇','海外G1を勝つ'],
- ['two','三冠・称号','二冠の馬主','牡馬二冠か牝馬二冠を達成する'],
+ ['two','三冠・称号','二冠の馬主','牡馬・牝馬・ダートのどれかで二冠を達成する'],
  ['c:牡馬三冠','三冠・称号','三冠馬の馬主','牡馬三冠（皐月賞・日本ダービー・菊花賞）を達成する'],
  ['c:牝馬三冠','三冠・称号','牝馬三冠の馬主','牝馬三冠（桜花賞・オークス・秋華賞）を達成する'],
+ ['c:ダート三冠','三冠・称号','ダート三冠馬の馬主','3歳ダート三冠（羽田盃・東京ダービー・ジャパンダートクラシック）を達成する'],
  ['c:春古馬三冠','三冠・称号','春の古馬王者','春古馬三冠（大阪杯・天皇賞(春)・宝塚記念）を達成する'],
  ['c:秋古馬三冠','三冠・称号','秋の古馬王者','秋古馬三冠（天皇賞(秋)・ジャパンC・有馬記念）を達成する'],
  ['c:春秋スプリント','三冠・称号','春秋スプリント王','同じ年に高松宮記念とスプリンターズSを勝つ'],
@@ -538,12 +550,14 @@ const ACH=[
  ['p50','賞金','50億円ホース','1頭で生涯賞金50億円を稼ぐ'],
  ['set6','その他','設定6','設定6の馬を育てる（引退すると判明）'],
  ['age9','その他','鉄の馬','9歳まで走り切って引退する'],
- ['g1x5','その他','G1・5勝','1頭でG1を5勝する（海外G1も含む）'],
+ ['g1x5','その他','G1・5勝','1頭でG1を5勝する（海外G1・地方のJpnⅠも含む）'],
  ['unbeaten','その他','無敗のG1馬','デビューから負けなしでG1を勝つ'],
  ['u:牡馬三冠','その他','無敗の三冠馬','デビューから負けなしで牡馬三冠を達成する'],
  ['u:牝馬三冠','その他','無敗の牝馬三冠','デビューから負けなしで牝馬三冠を達成する'],
+ ['u:ダート三冠','その他','無敗のダート三冠馬','デビューから負けなしで3歳ダート三冠を達成する'],
  // 各G1の制覇（国内は開催順、海外は時期順）
  ...RACES.filter(r=>r[2]==='G1').sort((a,b)=>G1_ORDER.indexOf(a[0])-G1_ORDER.indexOf(b[0])).map(r=>['r:'+r[0],'国内G1',r[0],`${r[0]}を勝つ`]),
+ ...RACES.filter(r=>r[2]==='J1'||r[2]==='LG1').map(r=>['r:'+r[0],'地方G1',r[0],`${r[0]}（${r[5].loc}・${GLABEL[r[2]]}）を勝つ`]),
  ...INTL.flat().map(r=>['r:'+r[0],'海外G1',r[0],`${r[0]}（${r[1]}）を勝つ`]),
 ];
 const ACH_BY=Object.fromEntries(ACH.map(a=>[a[0],a]));
@@ -551,16 +565,16 @@ const loadAch=()=>{try{return JSON.parse(localStorage.getItem(AKEY)||'{}')||{}}c
 const saveAch=o=>{try{localStorage.setItem(AKEY,JSON.stringify(o))}catch(e){}};
 // 1頭の記録から、条件を満たした実績のidを返す（G でも過去の馬の記録でも使える）
 function achIds(h,{titles=[],prize=0,set=null,why=null}){
-  const W=h.filter(x=>x.pos===1),isG1=x=>x.grade==='G1'||x.grade==='INT',ids=[];
+  const W=h.filter(x=>x.pos===1),isG1=x=>isTop(x.grade),ids=[];
   if(W.length)ids.push('win1');
-  if(W.some(x=>['G3','G2','G1','INT'].includes(x.grade)))ids.push('graded');
+  if(W.some(x=>GRADED.includes(x.grade)))ids.push('graded');
   if(W.some(isG1))ids.push('g1');
   if(W.some(x=>CLASSIC_NAMES.includes(x.name)))ids.push('classic');
   if(W.some(x=>x.grade==='INT'))ids.push('intl');
   if(W.filter(isG1).length>=5)ids.push('g1x5');
   const firstIdx=f=>h.findIndex(x=>x.pos===1&&f(x)),allWin=i=>i>=0&&h.slice(0,i+1).every(x=>x.pos===1);
   if(allWin(firstIdx(isG1)))ids.push('unbeaten');
-  for(const k of ['牡馬三冠','牝馬三冠']){const cr=CROWN_BY[k],i=h.findIndex(x=>x.pos===1&&x.age===3&&x.name===cr.races[2]);if(allWin(i)&&cr.races.every(n=>h.some(x=>x.pos===1&&x.age===3&&x.name===n)))ids.push('u:'+k)}
+  for(const k of ['牡馬三冠','牝馬三冠','ダート三冠']){const cr=CROWN_BY[k],i=h.findIndex(x=>x.pos===1&&x.age===3&&x.name===cr.races[2]);if(allWin(i)&&cr.races.every(n=>h.some(x=>x.pos===1&&x.age===3&&x.name===n)))ids.push('u:'+k)}
   W.filter(isG1).forEach(x=>ids.push('r:'+x.name));
   for(const t of titles){
     if(typeof t==='object'){if(t.two)ids.push('two');else ids.push('c:'+t.k);continue}
@@ -614,7 +628,7 @@ function roll(tab,s,big=1,from=99){
 const declining=()=>G.age>5&&G.age>G.limit;
 // 勝利ボーナススロット：通常より控えめ。格が上のレースほど伸びやすい
 const BTIERS=[[55,0,0],[30,1,1],[10,2,2],[4,3,3],[1,4,5]];
-const BSHIFT={OP:.3,G3:.7,G2:1.2,G1:2,INT:2.4};
+const BSHIFT={OP:.3,G3:.7,G2:1.2,G1:2,J1:2,LG1:2,INT:2.4};
 const bonusGain=g=>roll(BTIERS,(BSHIFT[g]||0)+SETS[setOf()-1],SETB[setOf()-1],4);
 const slotGain=()=>{const k=setOf()-1;return G.age<=5?roll(TIERS,SHIFT[G.type][G.age]+SETS[k],SETB[k],5):G.age<=G.limit?roll(TIERS,POST+SETS[k],SETB[k],5):roll(DECL,0)};
 const rollInj=t=>{const r=Math.random();return r<t.fatal?'fatal':r<t.fatal+t.heavy?'heavy':r<t.fatal+t.heavy+t.light?'light':null};
@@ -768,8 +782,24 @@ function silk(c){
   return `<svg viewBox="0 0 120 100" aria-hidden="true"><defs><clipPath id="sh"><path d="M30 20 L50 10 Q60 19 70 10 L90 20 L112 44 L98 58 L88 48 L88 92 L32 92 L32 48 L22 58 L8 44Z"/></clipPath></defs><g clip-path="url(#sh)"><rect width="120" height="100" fill="${a}"/>${pat}</g><path d="M30 20 L50 10 Q60 19 70 10 L90 20 L112 44 L98 58 L88 48 L88 92 L32 92 L32 48 L22 58 L8 44Z" fill="none" stroke="#0007" stroke-width="3"/></svg>`;
 }
 
+// ホーム画面の左側：馬主の成績と、最近引退した馬
+function ownerCard(){
+  const L=loadStable(),A=loadAch(),H=L.flatMap(r=>r.hist||[]);
+  const runs=L.reduce((a,r)=>a+(r.runs||0),0),wins=L.reduce((a,r)=>a+((r.rec||[])[0]||0),0),sum=L.reduce((a,r)=>a+(r.prize||0),0);
+  const best=L.reduce((a,r)=>!a||r.prize>a.prize?r:a,null);
+  const W=H.filter(x=>x.pos===1),na=ACH.filter(a=>A[a[0]]).length;
+  $('#card').innerHTML=`<h2>馬主の成績</h2>
+    ${L.length?'':'<p class="sub">まだ引退した馬はいません。最初の1頭を育ててみましょう。</p>'}
+    <dl class="facts"><dt>育てた馬</dt><dd>${L.length}頭</dd><dt>通算成績</dt><dd>${runs}戦${wins}勝</dd><dt>総獲得賞金</dt><dd>${yen(sum)}</dd>
+    <dt>重賞勝ち</dt><dd>${W.filter(x=>GRADED.includes(x.grade)).length}勝</dd><dt>G1勝ち</dt><dd>${W.filter(x=>isTop(x.grade)).length}勝</dd>
+    <dt>馬主の実績</dt><dd>${na} / ${ACH.length}</dd>${best?`<dt>最高賞金の馬</dt><dd>${esc(best.name)}</dd><dt></dt><dd>${yen(best.prize)}</dd>`:''}</dl>`;
+  $('#logh').textContent='最近引退した馬';
+  $('#log').innerHTML=L.length?L.slice(0,8).map(r=>`<li class="rh"><b>${esc(r.name)}${(r.titles||[]).length?`<small class="g">${esc(r.titles[0])}</small>`:(r.wins||[]).length?`<small class="g">重賞${r.wins.length}勝</small>`:''}</b><span>${esc(r.date||'')}　${r.runs}戦${(r.rec||[])[0]||0}勝　${yen(r.prize)}</span></li>`).join(''):'<li><span>まだいません</span></li>';
+  $('#chips').innerHTML='';
+}
 function renderCard(){
-  if(!G){$('#card').innerHTML='<p class="sub">馬はまだいません。</p>';$('#log').innerHTML='';$('#chips').innerHTML='';return}
+  if(!G){ownerCard();return}
+  $('#logh').textContent='戦績ログ';
   const t=total(G.st),[w1,w2,w3]=G.rec,out=G.runs-w1-w2-w3;
   const cls=G.cls<4?CLASSES[G.cls].n.replace('戦',''):'オープン';
   const cond=G.done?'引退':G.retire?'競走能力喪失':G.rest?`休養中（あと${G.rest}レース）`:'出走可能';
@@ -810,6 +840,7 @@ function title(){
       <li>未勝利戦は3歳の7〜9月まで。その後は未勝利のまま1勝クラスに格上挑戦し、3歳の終わりまでに勝てなければ引退です。</li>
       <li>5歳の終わりから毎年、引退か現役続行かを選択。9歳の終わりで引退です。</li>
       <li>レース選びのカードには、勝ち負けの目安との差（届いている＝緑、あと20以内＝黄、足りない＝赤）と、能力から計算した単勝オッズ・人気が出ます。</li>
+      <li>地方の交流G1（JpnⅠ・東京大賞典）はダートの大レース。中央馬の枠が少ないので出走しにくく、相手は中央のG1より少し弱めです。3歳は羽田盃・東京ダービー・ジャパンダートクラシックの「ダート三冠」もあります。</li>
       <li>G1制覇や三冠、生涯賞金などの大記録を達成すると「馬主の実績」として称号を獲得。馬が変わっても残ります。</li>
     </ul>
     <div class="namebox">
@@ -985,10 +1016,10 @@ function slotCI(mx){
 }
 // レース（重賞・G1・海外）：金・虹＝勝利確定。三冠達成は必ずフリーズ＋虹
 function raceCI(r,pos,crown){
-  if(!['G3','G2','G1','INT'].includes(r.grade)||!pos)return null;
+  if(!GRADED.includes(r.grade)||!pos)return null;
   const nm=G.name;
   if(crown)return{level:'rainbow',freeze:true,text:`${crown.ttl}達成!!`,sub:nm};
-  const big=r.grade==='G1'||r.grade==='INT';
+  const big=isTop(r.grade);
   const w=pos===1?(big?[0,0,5,25,40,30]:[0,3,12,40,37,8]):pos<=3?[10,25,35,30,0,0]:[60,24,12,4,0,0];
   const level=LV[wsel(w)];
   if(level==='none')return null;
@@ -1026,15 +1057,15 @@ const canRun=c=>c==='A2'?G.age===2:c==='A3'?G.age===3:c==='U3'?G.age>=3:G.age>=4
 // 若駒の重賞は世代限定なので相手の総合も低め
 // 2〜3歳限定の重賞は世代の強さで決める（古馬の重賞より相手が弱い）。
 // 上位10%ほどの馬が「目安まであと20以内」に届くよう合わせてある。3歳の夏以降は+15
-const YOUNG_AIM={A2:{OP:252,G3:260,G2:268,G1:275},A3:{OP:265,G3:275,G2:282,G1:290}};
+const YOUNG_AIM={A2:{OP:252,G3:260,G2:268,G1:275,J1:265},A3:{OP:265,G3:275,G2:282,G1:290,J1:280}};
 const youngAim=(c,g)=>YOUNG_AIM[c]&&YOUNG_AIM[c][g]!=null?YOUNG_AIM[c][g]+(c==='A3'&&G.q>=2?15:0):null;
 const ageAdj=(c,g)=>{const y=youngAim(c,g);return y!=null?y-GRADES[g].aim:0};
 function mkRace(raw){
   const [name,,g,prize,c,x={}]=raw,b=GRADES[g],off=ageAdj(c,g)-(x.f?FEM_OFF:0);
   const co=COURSE[name]?{surf:COURSE[name][0],dist:+COURSE[name].slice(1)}:trainerCourse();
-  return{name,grade:g,prize,mean:b.mean+off,aim:b.aim+off,field:b.field,fem:!!x.f,cond:c,classic:!!x.c,trial:x.t||null,...co};
+  return{name,grade:g,prize,mean:b.mean+off,aim:b.aim+off,field:b.field,fem:!!x.f,cond:c,classic:!!x.c,trial:x.t||null,loc:x.loc||'',...co};
 }
-function poolFor(g){return RACES.filter(r=>r[1]===G.q&&r[2]===g&&canRun(r[4])&&(!(r[5]&&r[5].f)||G.sex==='F')&&surfOK(COURSE[r[0]][0]))}
+function poolFor(g){return RACES.filter(r=>r[1]===G.q&&(g==='J1'?r[2]==='J1'||r[2]==='LG1':r[2]===g)&&canRun(r[4])&&(!(r[5]&&r[5].f)||G.sex==='F')&&surfOK(COURSE[r[0]][0]))}
 const rawFits=r=>{const c=COURSE[r[0]];return fits({surf:c[0],dist:+c.slice(1)})};
 function pickRace(g,young,ex=[]){
   let p=poolFor(g).filter(r=>!ex.includes(r[0]));if(!p.length)return null;
@@ -1047,7 +1078,7 @@ function fallbackOP(){
   return mkRace([G.age<=3?`${G.age}歳オープン`:'オープン特別',G.q,'OP',G.age<=3?2000:2400,c]);
 }
 // 出走できる確率（収得賞金順＋抽選のモデル）。インデックス=クラス(0未勝利〜3:3勝,4オープン)
-const ENTRY={classic:[0,.4,.8,1,1],G1:[.03,.35,.75,.9,1],G2:[.15,.55,.85,.95,1],G3:[.25,.7,.9,.95,1],OP:[.3,.8,.95,1,1]};
+const ENTRY={J1:[0,.02,.15,.35,.6],LG1:[0,.02,.15,.35,.6],classic:[0,.4,.8,1,1],G1:[.03,.35,.75,.9,1],G2:[.15,.55,.85,.95,1],G3:[.25,.7,.9,.95,1],OP:[.3,.8,.95,1,1]};
 function entryChance(r){
   if(r.grade==='INT')return 1;
   if(r.classic&&(G.rights||[]).includes(r.name))return 1;
@@ -1059,7 +1090,7 @@ function entryChance(r){
   return p;
 }
 const chanceTag=r=>{const p=entryChance(r);return r.classic&&(G.rights||[]).includes(r.name)?'<span class="ok">優先出走権あり</span>':p<1?`<span class="${p<.3?'lo':''}">出走できる確率 ${Math.round(p*100)}%</span>`:''};
-const condTag=r=>`${COND[r.cond]||""}${r.fem?'・牝馬限定':''}${r.classic?'・クラシック':''}`;
+const condTag=r=>`${COND[r.cond]||""}${r.fem?'・牝馬限定':''}${r.classic?'・クラシック':''}${r.loc?`・地方（${r.loc}競馬場）`:''}`;
 function raceInfo(r){
   const kin=G.sex==='F'&&!r.fem;
   return `<div class="info"><div><span>コース</span><strong>${courseTxt(r)}</strong></div><div><span>適性（判明分）</span><strong>${aptTag(r)}</strong></div><div><span>時期</span><strong>${G.age}歳 ${QN[G.q]}</strong></div><div><span>1着賞金</span><strong>${yen(r.prize)}</strong></div><div><span>出走頭数</span><strong>${r.field}頭</strong></div><div class="${gapCls(r)}"><span>勝ち負けの目安</span><strong>総合${r.aim}</strong></div><div class="${gapCls(r)}"><span>${esc(G.name)}の総合</span><strong>${total(G.st)}</strong><span>${gapTxt(r)}</span></div><div><span>単勝オッズ（予想）</span><strong>${oddsOf(r).odds.toFixed(1)}倍・${oddsOf(r).pop}番人気</strong></div>${kin?'<div><span>斤量</span><strong>牝馬 −2kg</strong></div>':''}</div>`;
@@ -1078,7 +1109,7 @@ function viewAuto(){
     const up=G.cls===0&&G.age===3&&G.q===3,c=CLASSES[up?1:G.cls],fem=G.sex==='F'&&Math.random()<.3,off=fem?8:0;
     G.opts=[{name:up?`3歳以上1勝クラス${fem?'（牝馬限定）':''}・格上挑戦`:`${G.age}歳${c.n}${fem?'（牝馬限定）':''}`,grade:c.g,prize:c.prize,mean:c.mean-off,aim:c.aim-off,field:c.field,fem,cond:'cls',up,...trainerCourse()}];
     const so=G.age<=3?seriesOpts():[],ex=so.flatMap(o=>o.series.legs);
-    if(G.age<=3)['G3','G2','G1'].forEach(g=>{const r=pickRace(g,true,ex);if(r)G.opts.push(r)});
+    if(G.age<=3)['G3','G2','G1','J1'].forEach(g=>{const r=pickRace(g,true,ex);if(r)G.opts.push(r)});
     G.opts.push(...so);
     if(!G.opts.some(fits))Object.assign(G.opts[0],fitCourse());
     save();
@@ -1094,7 +1125,7 @@ function viewAuto(){
 function viewChoice(){
   if(!G.opts){
     const so=seriesOpts(),ex=so.flatMap(o=>o.series.legs);
-    const avail=['OP','G3','G2','G1'].filter(g=>g==='OP'||poolFor(g).some(r=>!ex.includes(r[0])));
+    const avail=['OP','G3','G2','G1','J1'].filter(g=>g==='OP'||poolFor(g).some(r=>!ex.includes(r[0])));
     const gs=avail.sort(()=>Math.random()-.5).slice(0,3);
     G.opts=gs.map(g=>pickRace(g,false,ex)||fallbackOP()).sort(byGrade);
     // 適性に合うレースを必ず1つ入れる
@@ -1169,14 +1200,14 @@ async function runRace(r){
   G.runs++;G.prize+=earn;if(pos>=1&&pos<=3)G.rec[pos-1]++;
   let promo='';
   if(pos===1){
-    const graded=['G3','G2','G1'].includes(r.grade)||intl;
+    const graded=GRADED.includes(r.grade);
     if(G.cls<4){
       if(graded){G.cls=4;promo='重賞制覇！ オープン入りです。次走からレースを選べます。'}
       else if(r.up){G.cls=2;promo='格上挑戦で初勝利！ 2勝クラスへ昇級です。'}
       else{G.cls++;promo=G.cls===4?'3勝クラスを突破！ オープン入りです。次走からレースを選べます。':`${CLASSES[G.cls].n}へ昇級！`}
     }
     if(graded)G.wins.push(`${r.name}(${GLABEL[r.grade]})`);
-    if((r.grade==='G1'||intl)&&!G.intl){G.intl=true;promo+=(promo?'<br>':'')+'G1制覇！ 次走から海外G1への挑戦が選べるようになりました。'}
+    if(isTop(r.grade)&&!G.intl){G.intl=true;promo+=(promo?'<br>':'')+'G1制覇！ 次走から海外G1への挑戦が選べるようになりました。'}
   }
   // レース成績による能力アップ：1着はボーナススロット、2〜3着は少しだけ（5能力から均等にランダム）
   let exp='';
@@ -1359,7 +1390,7 @@ function pastPNG(R){
     const line=(t,row,size,wt,col)=>{x.fillStyle=col||'#222';x.fillText(fit(t,CW-8,size,wt),cx,Y+ys[row])};
     line(`${h.age}歳 ${QN[h.q]}`,0,12,'400','#555');
     line(h.name,1,14,'900');
-    line(GLABEL[h.grade]||h.grade,2,13,'900',h.grade==='G1'||h.grade==='INT'?'#b07800':h.grade==='G2'?'#d7263d':h.grade==='G3'?'#2f9e6b':'#3b6fd1');
+    line(GLABEL[h.grade]||h.grade,2,13,'900',isTop(h.grade)?'#b07800':h.grade==='G2'?'#d7263d':h.grade==='G3'?'#2f9e6b':'#3b6fd1');
     line(`${SURF[h.surf]}${h.dist}m`,3,13,'700');
     line(`${h.field}頭 ${h.no}番`,4,12,'400');
     x.fillStyle=pc?pc[1]:'#13201a';x.font=`900 40px ${F}`;x.fillText(h.pos?String(h.pos):'中止',cx,Y+162);
