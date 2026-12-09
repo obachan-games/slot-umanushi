@@ -240,7 +240,7 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let hurry=false,wake=null;
 const sleep=ms=>new Promise(r=>{if(RM||hurry)return r();const t=setTimeout(done,ms);function done(){clearTimeout(t);wake=null;r()}wake=done});
 const KEY='slot-umanushi-v1';
-const APP_VER='2026.12.09';
+const APP_VER='2026.12.09b';
 // 不具合報告用：直近のエラーを覚えておく
 const ERRS=[];
 const logErr=m=>{ERRS.push(`${new Date().toLocaleTimeString('ja-JP')} ${String(m).slice(0,200)}`);if(ERRS.length>8)ERRS.shift()};
@@ -647,7 +647,7 @@ function renderCard(){
   $('#card').innerHTML=`<div class="hname">${silk(G.silk)}<div><h2>${esc(G.name)}</h2><div class="sub">${SEX[G.sex]}${G.age}歳・${G.done?'引退':cls}${G.intl&&!G.done?'・<b class="intl">海外挑戦可</b>':''}</div></div></div>
   ${STATS.map(([k,n])=>`<div class="stat"><span>${n}</span><span class="bar"><i style="width:${G.st[k]}%"></i></span><span class="v">${G.st[k]}</span><span class="gr ${grade(G.st[k])}">${grade(G.st[k])}</span></div>`).join('')}
   <div class="tot"><span>総合</span><span class="num">${t}</span></div>
-  <dl class="facts"><dt>状態</dt><dd class="${G.rest||G.retire?'warn':''}">${cond}</dd><dt>戦績</dt><dd>${G.runs}戦${w1}勝 (${w1}-${w2}-${w3}-${out})</dd><dt>獲得賞金</dt><dd>${yen(G.prize)}</dd>${!G.done&&G.age===3&&(G.rights||[]).length?`<dt>優先出走権</dt><dd>${G.rights.join('・')}</dd>`:''}${crownHtml()}<dt>育成スロット</dt><dd>${G.spins} 回</dd><dt>成長型</dt><dd>${G.done?TYPE[G.type]:'？？？'}</dd><dt>設定</dt><dd>${G.done?`<b>設定${setOf()}</b>`:'？？？'}</dd><dt>当たり回数</dt><dd>${G.hits||0}回 / ${G.spins}回 <span class="note">（+10以上）</span></dd></dl>
+  <dl class="facts"><dt>状態</dt><dd class="${G.rest||G.retire?'warn':''}">${cond}</dd><dt>戦績</dt><dd>${G.runs}戦${w1}勝 (${w1}-${w2}-${w3}-${out})</dd><dt>獲得賞金</dt><dd>${yen(G.prize)}</dd>${!G.done&&G.age===3&&(G.rights||[]).length?`<dt>優先出走権</dt><dd>${G.rights.join('・')}</dd>`:''}${crownHtml()}<dt>調教</dt><dd>${G.spins} 回</dd><dt>成長型</dt><dd>${G.done?TYPE[G.type]:'？？？'}</dd><dt>設定</dt><dd>${G.done?`<b>設定${setOf()}</b>`:'？？？'}</dd><dt>当たり回数</dt><dd>${G.hits||0}回 / ${G.spins}回 <span class="note">（+10以上）</span></dd></dl>
   <div class="apt"><span>距離</span>${[0,1,2,3].map(c=>`<i class="${known('d',c)?'k':''}"><small>${DSHORT[c]}</small>${known('d',c)?dMark(G.apt,c):'？'}</i>`).join('')}</div>
   <div class="apt"><span>馬場</span>${['T','D'].map(x=>`<i class="${known('s',x)?'k':''}"><small>${SURF[x]}</small>${known('s',x)?sMark(G.apt,x):'？'}</i>`).join('')}<span class="note" style="padding-left:6px">同じ区分を2回走ると判明</span></div>`;
   $('#log').innerHTML=G.log.length?G.log.map(l=>`<li class="${l.win?'win':''}"><span>${esc(l.w)}</span><b>${esc(l.t)}</b></li>`).join(''):'<li><span>まだ記録はありません</span></li>';
@@ -666,7 +666,7 @@ function title(){
     <p class="lead">あなたは馬主。生まれた仔馬をスロットで育て、未勝利戦からG1、そして海外の大レースへ。引退までにどれだけ賞金を稼げるかに挑みます。</p></div>${silk(demo)}</div>
     <ul class="rules">
       <li>能力は「スピード・スタミナ・瞬発力・パワー・根性」(各1〜100)。合計が「総合」＝馬の強さ。</li>
-      <li>半期ごとに育成スロット。1回で5つの能力すべてが+0〜+20伸びます。成長の限界を過ぎるとマイナスが出始めます。</li>
+      <li>半期ごとに調教（スロット）。1回で5つの能力すべてが+0〜+20伸びます。成長の限界を過ぎるとマイナスが出始めます。</li>
       <li>成長型(早熟・通常・晩成)は引退するまで秘密。伸び方から見抜きましょう。</li>
       <li>パチスロと同じく、馬ごとに「設定1〜6」が秘密で決まっています。設定が高いほどスロットで大きな数値（当たり）が出やすく、勝利ボーナスも伸びやすくなります。設定6はめったにありません。当たり回数から推測してみましょう。引退すると判明します。</li>
       <li>2歳から3か月ごとにレース。条件戦は自動出走ですが、2〜3歳は世代の重賞にも挑戦できます（賞金順＋抽選で除外あり、トライアル上位でクラシックの優先出走権）。</li>
@@ -735,7 +735,7 @@ function birth(name){
     <p class="lead">生まれたばかりの能力は GランクからFランク。ここからスロットで伸ばしていきます。${sex==='F'?'牝馬なので、牝馬限定戦にも出走できます。':''}</p>
     <div class="info">${STATS.map(([k,n])=>`<div><span>${n}</span><strong>${st[k]} <span class="gr ${grade(st[k])}" style="display:inline-grid;color:#fff">${grade(st[k])}</span></strong></div>`).join('')}<div><span>総合</span><strong>${total(st)}</strong></div></div>
     <p class="lead">得意な距離と馬場はまだ分かりません。レースを走りながら見極めていきましょう。</p>
-    <div class="row"><button class="btn" data-primary id="nx">育成をはじめる</button></div>`);
+    <div class="row"><button class="btn" data-primary id="nx">調教をはじめる</button></div>`);
   $('#nx').onclick=proceed;
 }
 
@@ -765,14 +765,14 @@ function proceed(){
   }
 }
 
-/* ---------- 育成スロット ---------- */
+/* ---------- 調教スロット ---------- */
 function viewSlot(bonus){
   const n=G.spins+1,bg=bonus?G.bonus||{g:'',name:''}:null;
   stage(bonus?`<h2>勝利ボーナススロット</h2>
     <p class="lead">${esc(bg.name)}の勝利で、ボーナスのチャンス！ 格が上のレースを勝つほど伸びやすくなります。</p>`
-   :`<h2>${G.age}歳 ${HALF[G.q]}の育成スロット</h2>
+   :`<h2>${G.age}歳 ${HALF[G.q]}の調教</h2>
     <p class="lead">5本のリールがそれぞれの能力の伸びを決めます。（${n}回目）${G.age>=6?'　ここからは成長の限界を過ぎるとマイナスも出ます。':''}</p>`)
-  ;$('#stage').insertAdjacentHTML('beforeend',`<div class="cab ${bonus?'bonus':''}" id="cab"><div class="top"><span class="num">${bonus?'BONUS SLOT':'GROWTH SLOT'}</span><span class="lamps"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+  ;$('#stage').insertAdjacentHTML('beforeend',`<div class="cab ${bonus?'bonus':''}" id="cab"><div class="top"><span class="num">${bonus?'BONUS SLOT':'TRAINING SLOT'}</span><span class="lamps"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
       <div class="reels">${STATS.map(([k,nm])=>`<div class="reel"><small>${nm}</small><div class="win" id="r-${k}"><span class="num">?</span></div></div>`).join('')}</div>
       <div class="banner" id="bn">${bonus?'BONUS!':''}</div></div>
     <div class="row" id="act"><button class="btn red" id="sp" data-primary>${bonus?'ボーナスを回す':'スロットを回す'}</button><span class="note kbd">Enterキーでも回せます</span></div>`);
@@ -785,7 +785,7 @@ async function spin(bonus){
   STATS.forEach(([k])=>{gains[k]=bonus?bonusGain(bg.g):slotGain();G.st[k]=clamp(G.st[k]+gains[k],1,100)});
   const sum=total(G.st)-total(before);
   if(bonus){G.step=G.series?'race':'next';G.bonus=null;addLog(`勝利ボーナススロット 総合${sgn(sum)}`,sum>=9)}
-  else{G.spins++;G.hits=(G.hits||0)+(Object.values(gains).some(g=>g>=10)?1:0);G.step='race';addLog(`育成スロット ${G.spins}回目 総合${sgn(sum)}`,Object.values(gains).some(g=>g>=10))}
+  else{G.spins++;G.hits=(G.hits||0)+(Object.values(gains).some(g=>g>=10)?1:0);G.step='race';addLog(`調教 ${G.spins}回目 総合${sgn(sum)}`,Object.values(gains).some(g=>g>=10))}
   const afterSlot={...G.st};
   // 調教中の故障（2歳以上・通常スロットのみ）
   const kind=!bonus&&G.age>=2?rollInj(INJ_TRAIN):null;
@@ -890,9 +890,13 @@ function viewRest(){
 /* ---------- レース ---------- */
 const canRun=c=>c==='A2'?G.age===2:c==='A3'?G.age===3:c==='U3'?G.age>=3:G.age>=4;
 // 若駒の重賞は世代限定なので相手の総合も低め
-const ageAdj=c=>c==='A2'?-95:c==='A3'?(G.q<=1?-65:-40):0;
+// 2〜3歳限定の重賞は世代の強さで決める（古馬の重賞より相手が弱い）。
+// 上位10%ほどの馬が「目安まであと20以内」に届くよう合わせてある。3歳の夏以降は+15
+const YOUNG_AIM={A2:{OP:252,G3:260,G2:268,G1:275},A3:{OP:265,G3:275,G2:282,G1:290}};
+const youngAim=(c,g)=>YOUNG_AIM[c]&&YOUNG_AIM[c][g]!=null?YOUNG_AIM[c][g]+(c==='A3'&&G.q>=2?15:0):null;
+const ageAdj=(c,g)=>{const y=youngAim(c,g);return y!=null?y-GRADES[g].aim:0};
 function mkRace(raw){
-  const [name,,g,prize,c,x={}]=raw,b=GRADES[g],off=ageAdj(c)-(x.f?FEM_OFF:0);
+  const [name,,g,prize,c,x={}]=raw,b=GRADES[g],off=ageAdj(c,g)-(x.f?FEM_OFF:0);
   const co=COURSE[name]?{surf:COURSE[name][0],dist:+COURSE[name].slice(1)}:trainerCourse();
   return{name,grade:g,prize,mean:b.mean+off,aim:b.aim+off,field:b.field,fem:!!x.f,cond:c,classic:!!x.c,trial:x.t||null,...co};
 }
@@ -1131,7 +1135,7 @@ async function runRace(r){
 /* ---------- 引退判断 ---------- */
 function viewRetire(){
   stage(`<h2>${G.age}歳シーズン終了</h2>
-    <p class="lead">${esc(G.name)}の今後を決めてください。続行すると来年も育成スロットを回します（成長の限界を過ぎていればマイナスが出やすくなります）。${G.age===8?'続行しても9歳の終わりで引退となります。':''}</p>
+    <p class="lead">${esc(G.name)}の今後を決めてください。続行すると来年も調教を続けます（成長の限界を過ぎていればマイナスが出やすくなります）。${G.age===8?'続行しても9歳の終わりで引退となります。':''}</p>
     <div class="info"><div><span>総合</span><strong>${total(G.st)}</strong></div><div><span>戦績</span><strong>${G.runs}戦${G.rec[0]}勝</strong></div><div><span>獲得賞金</span><strong>${yen(G.prize)}</strong></div><div><span>状態</span><strong>${G.rest?`休養中（あと${G.rest}レース）`:'出走可能'}</strong></div></div>
     <div class="row"><button class="btn" id="ct" data-primary>現役続行（${G.age+1}歳へ）</button><button class="btn red" id="rt">引退させる</button></div>`);
   $('#ct').onclick=()=>{addLog(`${G.age+1}歳も現役続行`);G.age++;G.q=0;G.step='grow';proceed()};
