@@ -111,7 +111,7 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 /* 馬柱 */
 .hb{overflow-x:auto;padding-bottom:6px}
 .hbin{display:flex;gap:0;width:max-content;border:2px solid light-dark(#222,#cfd8d3);background:light-dark(#fbfaf6,#0d1813)}
-.col{width:112px;flex:none;border-right:1px solid light-dark(#999,#3c5247);display:grid;grid-template-rows:auto auto auto auto auto auto auto auto auto auto;text-align:center;font-size:12px}
+.col{width:112px;flex:none;border-right:1px solid light-dark(#999,#3c5247);display:grid;grid-template-rows:repeat(11,auto);text-align:center;font-size:12px}
 .col:last-child{border-right:0}
 .col>div{padding:3px 4px;border-bottom:1px dotted light-dark(#bbb,#2f4439);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .col .c-n{font-weight:900;font-size:13px;white-space:normal;overflow-wrap:anywhere;line-height:1.2;height:calc(2.4em + 6px);display:flex;align-items:center;justify-content:center}
@@ -121,7 +121,12 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .col.p2{background:light-dark(#e6eefc,#142034)}.col.p2 .c-p{color:light-dark(#2b63c6,#7aa7ff)}
 .col.p3{background:light-dark(#e3f4ea,#12261b)}.col.p3 .c-p{color:light-dark(#1f8a57,#5fd39a)}
 .col .gb,.col .cls{display:inline-block;font-family:"Dela Gothic One";font-size:11px;padding:1px 6px;border-radius:5px;color:#fff;background:#8a958f}
-.pimg{max-width:100%;border:1px solid var(--line);border-radius:8px}
+.pimg{max-width:100%;border:1px solid var(--line);border-radius:8px;cursor:zoom-in}
+.zoomv{position:fixed;inset:0;z-index:95;background:rgba(8,12,10,.98);overflow:auto;-webkit-overflow-scrolling:touch;padding:64px 12px 28px;overscroll-behavior:contain}
+.zoomv img{display:block;margin:0 auto;max-width:none;background:#fff;border-radius:4px;cursor:zoom-out}
+.zoomv.fit img{width:auto!important;max-width:100%;max-height:calc(100dvh - 100px);cursor:zoom-in}
+.zoomv .zb{position:fixed;top:10px;left:0;right:0;z-index:1;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:0 10px}
+.zoomv .zb .btn{min-height:40px;padding:6px 16px;font-size:14px}
 .seg{gap:8px}.seg button.on{outline:3px solid var(--gold)}
 .res td button.lnk{background:none;padding:0;min-height:36px;color:inherit;text-decoration:underline;font-weight:900;text-align:left}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mut);font-size:13px}.fx button{font-size:18px}}
@@ -709,6 +714,8 @@ const SE=(()=>{
       if(lv==='red'){tone('square',N(48),.18,.6,.1,{lp:900});noise(.18,.3,.15,{f:900})}
       if(lv==='gold'){S.kyuin(.25,.9);S.coins(10,.55)}
       if(lv==='rainbow'){S.kyuin(.2,1.2);arp([72,76,79,84,88,91,96,100],.3,.045,.12,.06,'square',{lp:5000});S.coins(16,.7)}},
+    // プチュン：暗転の瞬間（ブラウン管のテレビが切れるような音）
+    puchun:()=>{noise(0,.035,.3,{f:5200,q:1.2});tone('square',[2400,500],0,.06,.1,{glide:.05,lp:6000,rel:.03});tone('sine',[1100,55],.03,.2,.5,{glide:.16,rel:.08})},
     freezeHit:()=>{tone('sine',[62,30],0,1.3,.7,{glide:1.1});noise(0,1,.3,{type:'lowpass',f:200,f1:4000,att:.05});[96,103,108].forEach((n,i)=>tone('triangle',N(n),.3+i*.08,1.3,.08,{rel:1}))},
   };
   return{
@@ -718,10 +725,10 @@ const SE=(()=>{
     setOn(v){cfg.on=v;store();if(ctx)v?ctx.resume():ctx.suspend()},
     setVol(v){cfg.vol=v;store();if(out)out.gain.value=v},
     // フリーズ用：一定時間すべての音を消す
-    duck(ms){if(!ctx||!out)return;const t=ctx.currentTime;out.gain.cancelScheduledValues(t);out.gain.setValueAtTime(out.gain.value,t);out.gain.linearRampToValueAtTime(0,t+.03);out.gain.setValueAtTime(0,t+ms/1000);out.gain.linearRampToValueAtTime(cfg.vol,t+ms/1000+.02)},
+    duck(ms,delay=0){if(!ctx||!out)return;const t=ctx.currentTime+delay;out.gain.cancelScheduledValues(t);out.gain.setValueAtTime(out.gain.value,t);out.gain.linearRampToValueAtTime(0,t+.03);out.gain.setValueAtTime(0,t+ms/1000);out.gain.linearRampToValueAtTime(cfg.vol,t+ms/1000+.02)},
   };
 })();
-const SE_LIST=[['click','ボタン'],['lever','レバーオン'],['stop','リール停止'],['stopHi','停止（伸び大）'],['stopMinus','停止（マイナス）'],['chance','チャンス告知'],['premium','プレミア告知'],['jingle','いい伸び'],['atari','当たり'],['oatari','大当たり'],['down','衰え'],['bonus','ボーナス確定'],['gate','ゲートオープン'],['crowd','最後の直線'],['win','1着'],['place','2〜3着'],['coins','賞金'],['promo','昇級'],['injury','故障'],['retire','引退'],['ci:blue','カットイン青'],['ci:green','カットイン緑'],['ci:red','カットイン赤'],['ci:gold','カットイン金'],['ci:rainbow','カットイン虹'],['freeze','フリーズ']];
+const SE_LIST=[['click','ボタン'],['lever','レバーオン'],['stop','リール停止'],['stopHi','停止（伸び大）'],['stopMinus','停止（マイナス）'],['chance','チャンス告知'],['premium','プレミア告知'],['jingle','いい伸び'],['atari','当たり'],['oatari','大当たり'],['down','衰え'],['bonus','ボーナス確定'],['gate','ゲートオープン'],['crowd','最後の直線'],['win','1着'],['place','2〜3着'],['coins','賞金'],['promo','昇級'],['injury','故障'],['retire','引退'],['ci:blue','カットイン青'],['ci:green','カットイン緑'],['ci:red','カットイン赤'],['ci:gold','カットイン金'],['ci:rainbow','カットイン虹'],['puchun','暗転（プチュン）'],['freeze','フリーズ']];
 const sePlay=k=>{
   if(k==='stopHi')return SE.play('stop',4);
   // カットインは見た目も試せる
@@ -817,7 +824,7 @@ function title(){
       <li>未勝利戦は3歳の7〜9月まで。その後は未勝利のまま1勝クラスに格上挑戦し、3歳の終わりまでに勝てなければ引退です。</li>
       <li>5歳の終わりから毎年、引退か現役続行かを選択。9歳の終わりで引退です。</li>
       <li>レース選びのカードには、勝ち負けの目安との差（届いている＝緑、あと20以内＝黄、足りない＝赤）と、能力から計算した単勝オッズ・人気が出ます。</li>
-      <li>地方の交流G1（JpnⅠ・東京大賞典）はダートの大レース。中央馬の枠が少ないので出走しにくく、相手は中央のG1より少し弱めです。3歳は羽田盃・東京ダービー・ジャパンダートクラシックの「ダート三冠」もあります。</li>
+      <li>地方の交流G1（JpnⅠ・東京大賞典）はダートの大レース。中央馬の枠が少ないので出走しにくい（G1を勝った馬は必ず出走できます）。相手は中央のG1より少し弱めです。3歳は羽田盃・東京ダービー・ジャパンダートクラシックの「ダート三冠」もあります。</li>
       <li>G1制覇や三冠、生涯賞金などの大記録を達成すると「馬主の実績」として称号を獲得。馬が変わっても残ります。</li>
     </ul>
     <div class="namebox">
@@ -1008,7 +1015,7 @@ async function showCI(o,short){
   const el=$('#ci'),sk=G?G.silk:[SILK[0],SILK[2],1];
   if(o.freeze){
     el.className='ci freeze';el.innerHTML='<div class="bk"></div>';el.hidden=false;
-    SE.duck(CI_T.fz);await pause(CI_T.fz);SE.play('freezeHit');
+    SE.play('puchun');SE.duck(CI_T.fz,.22);await pause(CI_T.fz);SE.play('freezeHit');
     if(!o.level){el.hidden=true;el.innerHTML='';return}
   }
   el.className='ci '+o.level;
@@ -1056,8 +1063,12 @@ function fallbackOP(){
 }
 // 出走できる確率（収得賞金順＋抽選のモデル）。インデックス=クラス(0未勝利〜3:3勝,4オープン)
 const ENTRY={J1:[0,.02,.15,.35,.6],LG1:[0,.02,.15,.35,.6],classic:[0,.4,.8,1,1],G1:[.03,.35,.75,.9,1],G2:[.15,.55,.85,.95,1],G3:[.25,.7,.9,.95,1],OP:[.3,.8,.95,1,1]};
+// G1（JpnⅠ・海外G1を含む）を勝ったことがある馬
+const g1Winner=()=>(G.hist||[]).some(h=>h.pos===1&&isTop(h.grade));
+const localG1Sure=r=>(r.grade==='J1'||r.grade==='LG1')&&g1Winner();
 function entryChance(r){
   if(r.grade==='INT')return 1;
+  if(localG1Sure(r))return 1;
   if(r.classic&&(G.rights||[]).includes(r.name))return 1;
   // 連戦の2戦目以降：前走5着以内なら優先出走（皐月賞→ダービーなどの優先出走権にならう）
   if(G.series&&G.series.i>0&&G.series.last>=1&&G.series.last<=5)return 1;
@@ -1066,7 +1077,7 @@ function entryChance(r){
   if(G.cls<4&&(r.cond==='U3'||r.cond==='U4'))p=r.grade==='G1'?[0,0,.05,.15][G.cls]:p*.5;
   return p;
 }
-const chanceTag=r=>{const p=entryChance(r);return r.classic&&(G.rights||[]).includes(r.name)?'<span class="ok">優先出走権あり</span>':p<1?`<span class="${p<.3?'lo':''}">出走できる確率 ${Math.round(p*100)}%</span>`:''};
+const chanceTag=r=>{const p=entryChance(r);if(localG1Sure(r))return'<span class="ok">G1馬のため出走確定</span>';return r.classic&&(G.rights||[]).includes(r.name)?'<span class="ok">優先出走権あり</span>':p<1?`<span class="${p<.3?'lo':''}">出走できる確率 ${Math.round(p*100)}%</span>`:''};
 const condTag=r=>`${COND[r.cond]||""}${r.fem?'・牝馬限定':''}${r.classic?'・クラシック':''}${r.loc?`・地方（${r.loc}競馬場）`:''}`;
 function raceInfo(r){
   const kin=G.sex==='F'&&!r.fem;
@@ -1160,6 +1171,7 @@ function margin(a,b){const d=(a-b)/a*100;return d<.25?'ハナ':d<.5?'アタマ':
 async function runRace(r){
   document.querySelectorAll('#stage button').forEach(b=>b.disabled=true);
   const intl=r.grade==='INT';G.excl=null;
+  const od=oddsOf(r); // 発走前のオッズ（馬柱に残す）
   const kind=rollInj(INJ_RACE),stop=kind==='fatal';
   const field=[{name:G.name,me:true,tot:total(G.st)}];
   const names=new Set([G.name]);
@@ -1199,7 +1211,7 @@ async function runRace(r){
   const j=kind?injure(kind,'レース中'):null;
   const hn=stop?null:hint(r);
   const mg=stop?'中止':pos===1?(order[1]?margin(me.score,order[1].score):''):margin(order[0].score,me.score);
-  G.hist.push({age:G.age,q:G.q,name:r.name,grade:r.grade,surf:r.surf,dist:r.dist,field:r.field,no:me.no,pos,mg,rival:pos===1?(order[1]||{}).name||'':order[0].name,tot:me.tot,earn,country:r.country||''});
+  G.hist.push({age:G.age,q:G.q,name:r.name,grade:r.grade,surf:r.surf,dist:r.dist,field:r.field,no:me.no,pos,mg,rival:pos===1?(order[1]||{}).name||'':order[0].name,tot:me.tot,earn,country:r.country||'',odds:od.odds,pop:od.pop});
   // 三冠・二冠
   let crownDone=null,cbonus=0;G.titles=G.titles||[];
   if(pos===1)for(const cr of CROWNS){
@@ -1325,6 +1337,7 @@ const gTag=g=>GLABEL[g]?`<span class="gb ${g}">${GLABEL[g]}</span>`:`<span class
 // 馬柱のマスに収まる文字の大きさ（全角1・半角0.55として幅を見積もる）
 const fitFs=(t,base,w=102)=>{const u=[...String(t)].reduce((a,c)=>a+(c.charCodeAt(0)<0x2000?.58:1),0);return Math.max(8,Math.min(base,Math.floor(w/u)))};
 const fitCell=(t,base=12)=>`<div style="font-size:${fitFs(t,base)}px" title="${esc(t)}">${esc(t)}</div>`;
+const oddsLine=h=>h.odds?`単勝${h.odds.toFixed(1)}倍 ${h.pop}人気`:'オッズ —';
 function pastHtml(R){
   const H=(R.hist||[]).slice().reverse();
   if(!H.length)return'<p class="note">出走記録がありません。</p>';
@@ -1334,6 +1347,7 @@ function pastHtml(R){
     <div>${gTag(x.grade)}</div>
     ${fitCell(`${SURF1[x.surf]}${x.dist}${x.country?' '+x.country:''}`)}
     ${fitCell(`${x.field}頭 ${x.no}番`)}
+    ${fitCell(oddsLine(x))}
     <div class="c-p">${x.pos?`${x.pos}<small>着</small>`:'<small>中止</small>'}</div>
     ${fitCell(`${x.pos===1?'2着と':'勝ち馬と'} ${x.mg||''}`)}
     ${fitCell(x.pos===1?`(${x.rival||''})`:x.rival||'')}
@@ -1344,7 +1358,7 @@ function pastHtml(R){
 const PCOL={1:['#fde8eb','#d7263d'],2:['#e6eefc','#2b63c6'],3:['#e3f4ea','#1f8a57']};
 // 馬柱をPNGに描く（12戦で折り返し）
 function pastPNG(R){
-  const H=(R.hist||[]).slice().reverse(),per=12,CW=120,CH=286,PAD=24,HEAD=132,GAP=14;
+  const H=(R.hist||[]).slice().reverse(),per=12,CW=120,CH=310,PAD=24,HEAD=132,GAP=14;
   const cols=Math.max(1,Math.min(per,H.length)),rows=Math.max(1,Math.ceil(H.length/per));
   const W=PAD*2+CW*cols,HT=HEAD+rows*(CH+GAP)+PAD,sc=2;
   const cv=document.createElement('canvas');cv.width=W*sc;cv.height=HT*sc;
@@ -1364,8 +1378,8 @@ function pastPNG(R){
     const X=PAD+(i%per)*CW,Y=HEAD+Math.floor(i/per)*(CH+GAP),cx=X+CW/2;
     const pc=PCOL[h.pos];if(pc){x.fillStyle=pc[0];x.fillRect(X,Y,CW,CH)}
     x.strokeStyle='#222';x.lineWidth=1;x.strokeRect(X+.5,Y+.5,CW,CH);
-    const ys=[24,50,74,98,120,172,196,220,244,268];
-    x.strokeStyle='#bbb';ys.slice(0,9).forEach(y=>{x.beginPath();x.moveTo(X+4,Y+y+7);x.lineTo(X+CW-4,Y+y+7);x.stroke()});
+    const ys=[24,50,74,98,120,144,196,220,244,268,292];
+    x.strokeStyle='#bbb';ys.slice(0,10).forEach(y=>{x.beginPath();x.moveTo(X+4,Y+y+7);x.lineTo(X+CW-4,Y+y+7);x.stroke()});
     x.textAlign='center';
     const line=(t,row,size,wt,col)=>{x.fillStyle=col||'#222';x.fillText(fit(t,CW-8,size,wt),cx,Y+ys[row])};
     line(`${h.age}歳 ${QN[h.q]}`,0,12,'400','#555');
@@ -1373,11 +1387,12 @@ function pastPNG(R){
     line(GLABEL[h.grade]||h.grade,2,13,'900',isTop(h.grade)?'#b07800':h.grade==='G2'?'#d7263d':h.grade==='G3'?'#2f9e6b':'#3b6fd1');
     line(`${SURF[h.surf]}${h.dist}m`,3,13,'700');
     line(`${h.field}頭 ${h.no}番`,4,12,'400');
-    x.fillStyle=pc?pc[1]:'#13201a';x.font=`900 40px ${F}`;x.fillText(h.pos?String(h.pos):'中止',cx,Y+162);
-    line(`${h.pos===1?'2着と':'勝ち馬と'} ${h.mg||''}`,6,12,'400');
-    line(h.pos===1?`(${h.rival||''})`:h.rival||'',7,12,'400','#444');
-    line(`総合 ${h.tot}`,8,12,'700');
-    line(h.earn?yen(h.earn):'—',9,12,'400');
+    line(oddsLine(h),5,12,'400');
+    x.fillStyle=pc?pc[1]:'#13201a';x.font=`900 40px ${F}`;x.fillText(h.pos?String(h.pos):'中止',cx,Y+186);
+    line(`${h.pos===1?'2着と':'勝ち馬と'} ${h.mg||''}`,7,12,'400');
+    line(h.pos===1?`(${h.rival||''})`:h.rival||'',8,12,'400','#444');
+    line(`総合 ${h.tot}`,9,12,'700');
+    line(h.earn?yen(h.earn):'—',10,12,'400');
   });
   x.textAlign='right';x.fillStyle='#888';x.font=`400 11px ${F}`;x.fillText('スロット馬主',W-PAD,HT-8);
   return cv.toDataURL('image/png');
@@ -1386,14 +1401,28 @@ function showImg(R){
   let url='';
   try{url=pastPNG(R)}catch(e){$('#img').innerHTML='<p class="note">画像を作れませんでした。</p>';return}
   const fn=`${R.name}_馬柱.png`;
-  $('#img').innerHTML=`<img class="pimg" alt="${esc(R.name)}の馬柱" src="${url}">
+  $('#img').innerHTML=`<p class="note">画像をタップすると大きく表示します。</p><img class="pimg" alt="${esc(R.name)}の馬柱" src="${url}">
     <div class="row"><button class="btn" id="dl">画像を保存</button><span class="note" id="dlm">保存できないときは、画像を右クリック（スマホは長押し）して保存してください。</span></div>`;
+  $('#img .pimg').onclick=()=>zoomImg(url,R.name);
   $('#dl').onclick=async()=>{
     const dl=await getDL();
     if(!dl){const a=document.createElement('a');a.href=url;a.download=fn;document.body.appendChild(a);a.click();a.remove();return}
     try{await dl.save({filename:fn,data:dataToBytes(url)});$('#dlm').textContent='保存しました。'}
     catch(e){$('#dlm').textContent=e&&e.code==='declined'?'保存をキャンセルしました。':'この画面では保存できませんでした。画像を右クリック（スマホは長押し）して保存してください。'}
   };
+}
+// 馬柱の画像を画面いっぱいに表示（原寸＝文字が読める大きさ ⇔ 全体）。画像をタップで切り替え
+function zoomImg(url,name){
+  const v=document.createElement('div');v.className='zoomv';v.setAttribute('role','dialog');v.setAttribute('aria-label',name+'の馬柱（拡大）');
+  v.innerHTML=`<div class="zb"><button class="btn ghost" id="zt">全体を見る</button><button class="btn" id="zc">閉じる</button></div><img alt="${esc(name)}の馬柱" src="${url}">`;
+  document.body.appendChild(v);const ov=document.body.style.overflow;document.body.style.overflow='hidden';
+  const im=v.querySelector('img');im.onload=()=>{im.style.width=im.naturalWidth/2+'px'};if(im.complete)im.onload();
+  const tg=()=>{v.classList.toggle('fit');v.querySelector('#zt').textContent=v.classList.contains('fit')?'拡大して読む':'全体を見る'};
+  const close=()=>{v.remove();document.body.style.overflow=ov;document.removeEventListener('keydown',esc_)};
+  const esc_=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',esc_);
+  v.querySelector('#zt').onclick=tg;im.onclick=tg;v.querySelector('#zc').onclick=close;
+  v.onclick=e=>{if(e.target===v)close()};
+  v.querySelector('#zc').focus();
 }
 // 公開ページでは閲覧画面の保存機能を使い、ローカルのHTMLでは通常のダウンロード
 let DL=null;
