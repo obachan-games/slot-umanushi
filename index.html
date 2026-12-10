@@ -832,6 +832,7 @@ function injure(kind,where){
   G.inj=(G.inj||0)+1;
   if(kind==='fatal'){G.retire=`${where}に${name}を発症し、競走能力を喪失`;addLog(`${where}に${name}…競走能力喪失`);return{kind,name}}
   const rest=ri(...d.rest),ch={};
+  if(rest>=(G.rest||0))G.restWhy=name;
   G.rest=Math.max(G.rest||0,rest);
   if(d.drop[1])STATS.forEach(([k])=>{const v=clamp(G.st[k]-ri(...d.drop),1,100);ch[k]=v-G.st[k];G.st[k]=v});
   const sum=Object.values(ch).reduce((a,b)=>a+b,0);
@@ -870,7 +871,7 @@ function renderCard(){
   $('#logh').textContent='戦績ログ';
   const t=total(G.st),[w1,w2,w3]=G.rec,out=G.runs-w1-w2-w3;
   const cls=G.cls<4?CLASSES[G.cls].n.replace('戦',''):'オープン';
-  const cond=G.done?'引退':G.retire?'競走能力喪失':G.rest?`休養中（あと${G.rest}レース）`:'出走可能';
+  const cond=G.done?'引退':G.retire?'競走能力喪失':G.rest?`休養中（${G.restWhy?esc(G.restWhy)+'・':''}あと${G.rest}レース）`:'出走可能';
   $('#card').innerHTML=`<div class="hname">${silk(G.silk)}<div><h2>${esc(G.name)}</h2><div class="sub">${SEX[G.sex]}${G.age}歳・${G.done?'引退':cls}${G.intl&&!G.done?'・<b class="intl">海外挑戦可</b>':''}</div></div></div>
   ${STATS.map(([k,n])=>`<div class="stat"><span>${n}</span><span class="bar"><i style="width:${G.st[k]}%"></i></span><span class="v">${G.st[k]}</span><span class="gr ${grade(G.st[k])}">${grade(G.st[k])}</span></div>`).join('')}
   <div class="tot"><span>総合</span><span class="num">${t}</span></div>
@@ -903,10 +904,10 @@ function title(){
       <li>3勝クラスか重賞を勝つとオープン入りし、次走を3つから選べます（オープン特別かリステッド（L）が必ず1つ入ります）。リステッドはオープン特別と重賞の間の格です。G1を勝つと海外G1も加わります。</li>
       <li>馬ごとに得意な距離（短距離〜長距離）と馬場（芝・ダート）があります。最初は分からず、走るたびの厩舎コメントで見えてきます。合わない条件では走りが大きく落ちます。次走の候補には適性に合うレースが必ず1つ入り、馬場の適性が分かると合う馬場のレースだけに出ます。</li>
       <li>牝馬は牝馬限定戦にも出走し、混合戦では斤量2kg減で少し有利。</li>
-      <li>レースや調教で故障することがあります。重い故障は長期休養と能力低下、最悪の場合は引退です。成長の限界（ピーク）を過ぎた馬は故障しやすくなります（過ぎて1年目2倍・2年目3倍・3年目以降4倍）。ピークを過ぎると調教師がそれとなく教えてくれます。</li>
+      <li>レースや調教で故障することがあります。重い故障は長期休養と能力低下、最悪の場合は引退です。成長の限界（ピーク）を過ぎた馬は故障しやすくなります（過ぎて1年目2倍・2年目3倍・3年目以降4倍）。5歳からは調教師がひとこと。まだ走れるのか、ピークを過ぎたのかを、それとなく教えてくれます。</li>
       <li>3歳は牡馬・牝馬クラシック、古馬は春・秋の古馬三冠や春秋二冠に挑めます。三冠の路線を選ぶと、その期は2〜3戦を連続で走ります。達成すると称号とボーナス賞金。</li>
       <li>スロットで大きく伸びるときや重賞の最後の直線では、カットインが入ることも。青＜緑＜赤＜金＜虹の順に期待度が高く、金・虹は確定です。格上のG1を勝つときは、まれに画面が暗転することも…。</li>
-      <li>レースを勝つと「勝利ボーナススロット」で能力アップ（重賞・G1ほど伸びやすい）。2〜3着でも少し伸びます。総合が勝ち負けの目安に届いていないのに勝つと「格上挑戦勝利ボーナス」で総合がさらに+3〜5。</li>
+      <li>レースを勝つと「勝利ボーナススロット」で能力アップ（重賞・G1ほど伸びやすい）。2〜3着でも少し伸びます。総合が勝ち負けの目安に届いていないのに勝つと「格上挑戦勝利ボーナス」で、勝利ボーナススロットに総合+3〜5が上乗せされます。</li>
       <li>未勝利戦は3歳の7〜9月まで。その後は未勝利のまま1勝クラスに格上挑戦し、3歳の終わりまでに勝てなければ引退です。</li>
       <li>5歳の終わりから毎年、引退か現役続行かを選択。9歳の終わりで引退です。画面右下の「引退」ボタンを2秒長押しすれば、いつでも引退させられます。引退すると、成績から「異名」がつきます。</li>
       <li>レース選びのカードには、勝ち負けの目安との差（届いている＝緑、あと20以内＝黄、足りない＝赤）と、能力から計算した単勝オッズ・人気が出ます。</li>
@@ -1006,7 +1007,7 @@ function proceed(){
 function viewSlot(bonus){
   const n=G.spins+1,bg=bonus?G.bonus||{g:'',name:''}:null;
   stage(bonus?`<h2>勝利ボーナススロット</h2>
-    <p class="lead">${esc(bg.name)}の勝利で、ボーナスのチャンス！ 格が上のレースを勝つほど伸びやすくなります。</p>`
+    <p class="lead">${esc(bg.name)}の勝利で、ボーナスのチャンス！ 格が上のレースを勝つほど伸びやすくなります。</p>${bg.up?'<div class="talk"><b>格上挑戦勝利ボーナス</b>格上のレースを勝ったので、このスロットに<b style="display:inline;font-size:inherit">総合+3〜5</b>が上乗せされます！</div>':''}`
    :`<h2>${G.age}歳 ${HALF[G.q]}の調教</h2>
     <p class="lead">5本のリールがそれぞれの能力の伸びを決めます。（${n}回目）${G.age>=6?'　ここからは成長の限界を過ぎるとマイナスも出ます。':''}</p>${talkHtml(false)}`)
   ;$('#stage').insertAdjacentHTML('beforeend',`<div class="cab ${bonus?'bonus':''}" id="cab"><div class="top"><span class="num">${bonus?'BONUS SLOT':'TRAINING SLOT'}</span><span class="lamps"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
@@ -1019,9 +1020,12 @@ function viewSlot(bonus){
 async function spin(bonus){
   $('#sp').disabled=true;
   const gains={},before={...G.st},dec=!bonus&&declining(),bg=bonus?G.bonus||{g:''}:null;
-  STATS.forEach(([k])=>{gains[k]=bonus?bonusGain(bg.g):slotGain();G.st[k]=clamp(G.st[k]+gains[k],1,100)});
+  // 格上挑戦勝利ボーナス：総合+3〜5を5つのリールにランダムに上乗せ
+  const upg={};if(bonus&&bg.up)for(let i=ri(3,5);i>0;i--){const k=pick(STATS)[0];upg[k]=(upg[k]||0)+1}
+  const upn=Object.values(upg).reduce((a,b)=>a+b,0);
+  STATS.forEach(([k])=>{gains[k]=bonus?bonusGain(bg.g)+(upg[k]||0):slotGain();G.st[k]=clamp(G.st[k]+gains[k],1,100)});
   const sum=total(G.st)-total(before);
-  if(bonus){G.step=G.series?'race':'next';G.bonus=null;addLog(`勝利ボーナススロット 総合${sgn(sum)}`,sum>=9)}
+  if(bonus){G.step=G.series?'race':'next';G.bonus=null;addLog(`勝利ボーナススロット 総合${sgn(sum)}${upn?`（格上ボーナス+${upn}込み）`:''}`,sum>=9)}
   else{G.spins++;G.hits=(G.hits||0)+(Object.values(gains).some(g=>g>=10)?1:0);G.step='race';addLog(`調教 ${G.spins}回目 総合${sgn(sum)}`,Object.values(gains).some(g=>g>=10))}
   const afterSlot={...G.st};
   // 調教中の故障（2歳以上・通常スロットのみ）
@@ -1068,7 +1072,7 @@ async function spin(bonus){
   const capped=STATS.filter(([k])=>before[k]+gains[k]>100).map(([,n])=>n);
   renderCard();
   if(j)setTimeout(()=>SE.play('injury'),big?1800:500);
-  $('#act').innerHTML=`<p class="lead" style="flex-basis:100%">総合 <b>${total(before)}</b> → <b class="delta ${sum<0?'neg':''}">${total(afterSlot)}</b>（${sgn(sum)}）${capped.length?`　<span class="note">${capped.join('・')}は上限100に到達</span>`:''}</p>
+  $('#act').innerHTML=`<p class="lead" style="flex-basis:100%">総合 <b>${total(before)}</b> → <b class="delta ${sum<0?'neg':''}">${total(afterSlot)}</b>（${sgn(sum)}${upn?`・うち格上ボーナス+${upn}`:''}）${capped.length?`　<span class="note">${capped.join('・')}は上限100に到達</span>`:''}</p>
     ${j?`<div style="flex-basis:100%">${injHtml(j,'調教中に')}</div>`:''}<button class="btn" id="nx" data-primary>次へ</button>`;
   $('#nx').onclick=proceed;
 }
@@ -1119,7 +1123,7 @@ function viewRest(){
   addLog('休養のため出走なし');
   save();
   stage(`<h2>${G.age}歳 ${QN[G.q]}：休養中</h2>
-    <p class="lead">${esc(G.name)}は故障の治療と回復に専念しています。${G.rest?`復帰まであと${G.rest}レース分。`:'次のレースから復帰できます。'}</p>
+    <p class="lead">${esc(G.name)}は${G.restWhy?esc(G.restWhy)+'の':'故障の'}治療と回復に専念しています。${G.rest?`復帰まであと${G.rest}レース分。`:'次のレースから復帰できます。'}</p>
     <div class="row"><button class="btn" id="nx" data-primary>次へ</button></div>`);
   $('#nx').onclick=proceed;
 }
@@ -1294,15 +1298,9 @@ async function runRace(r){
     if(graded)G.wins.push(`${r.name}(${GLABEL[r.grade]})`);
     if(isTop(r.grade)&&!G.intl){G.intl=true;promo+=(promo?'<br>':'')+'G1制覇！ 次走から海外G1への挑戦が選べるようになりました。'}
   }
-  // 格上挑戦勝利ボーナス：総合が勝ち負けの目安に届いていないのに勝ったら、総合+3〜5（5能力にランダムに振り分け）
-  const upset=pos===1&&me.tot<r.aim;let upb='';
-  if(upset){
-    G.upsets=(G.upsets||0)+1;
-    const ch={};let ks=STATS.map(([k])=>k).filter(k=>G.st[k]<100);
-    for(let i=ri(3,5);i>0&&ks.length;i--){const k=pick(ks);ch[k]=(ch[k]||0)+1;G.st[k]++;if(G.st[k]>=100)ks=ks.filter(x=>x!==k)}
-    const n=Object.values(ch).reduce((a,b)=>a+b,0);
-    if(n){upb=`格上挑戦勝利ボーナス！ ${STATS.filter(([k])=>ch[k]).map(([k,nm])=>`${nm}+${ch[k]}`).join('・')}（総合+${n}）`;addLog(`格上挑戦勝利ボーナス 総合+${n}`,true)}
-  }
+  // 格上挑戦勝利ボーナス：総合が勝ち負けの目安に届いていないのに勝ったら、勝利ボーナススロットに総合+3〜5を上乗せ
+  const upset=pos===1&&me.tot<r.aim,upb=upset?'格上挑戦勝利！ 勝利ボーナススロットに格上ボーナス（総合+3〜5）を上乗せ':'';
+  if(upset){G.upsets=(G.upsets||0)+1;addLog('格上挑戦勝利！',true)}
   // レース成績による能力アップ：1着はボーナススロット、2〜3着は少しだけ（5能力から均等にランダム）
   let exp='';
   if(pos===2||pos===3){
@@ -1337,7 +1335,7 @@ async function runRace(r){
   const achNew=stop?[]:checkAch(false);
   if(G.series){G.series.last=pos;G.series.i++;if(G.series.i>=G.series.legs.length||stop||G.rest>0||G.retire)G.series=null}
   G.opts=null;
-  if(pos===1){G.step='bonus';G.bonus={g:r.grade,name:r.name}}else G.step=G.series?'race':'next';
+  if(pos===1){G.step='bonus';G.bonus={g:r.grade,name:r.name,...(upset?{up:1}:{})}}else G.step=G.series?'race':'next';
   save();
   const rci=raceCI(r,pos,crownDone,upset);
   // 演出
@@ -1399,17 +1397,20 @@ const TALK=[
  ['最近は追い切りのあと、疲れが抜けるまで少し時間がかかるようになってきました。まだ走れますが、脚元には気をつけていきます。','全盛期と比べると、ほんの少し動きに重さが出てきましたね。様子を見ながら使っていきましょう。'],
  ['ここまで本当によく走ってくれました。正直なところ、ピークは過ぎたと思います。脚元も気になってきました。','無理をさせるとケガが怖い時期に入りました。この馬の今後のこと、少しずつ考えておいてもらえますか。'],
  ['オーナー、この馬はもう十分すぎるほど頑張りました。大きなケガをする前に、次の道を考えてあげませんか。','脚元がかなり心配です。元気なうちに、ゆっくりさせてあげるのも一つだと思いますよ。']];
+// 5歳以降でピーク前：まだ現役を続けられるという一言
+const TALK_OK=['まだまだ走れますよ。体もしっかりしていて、調子は上々です。','年齢的にはベテランですが、この馬はまだ若々しい。もうひと花咲かせられると思います。','脚元も問題なし。まだ現役で十分やれます。','追い切りの動きは衰えていません。まだ伸びしろがあるかもしれませんね。'];
 // yearEnd: 年末の画面では、ピークの年（来年から下り坂）にも一言
 function talkHtml(yearEnd){
   const p=pastPeak(),i=p>0?Math.min(p,3):yearEnd&&G.age===G.limit?0:-1;
-  return i<0?'':`<div class="talk"><b>調教師より</b>「${pick(TALK[i])}」</div>`;
+  const t=i>=0?pick(TALK[i]):G.age>=5?pick(TALK_OK):'';
+  return t?`<div class="talk"><b>調教師より</b>「${t}」</div>`:'';
 }
 
 /* ---------- 引退判断 ---------- */
 function viewRetire(){
   stage(`<h2>${G.age}歳シーズン終了</h2>
     <p class="lead">${esc(G.name)}の今後を決めてください。続行すると来年も調教を続けます（成長の限界を過ぎていればマイナスが出やすくなります）。${G.age===8?'続行しても9歳の終わりで引退となります。':''}</p>${talkHtml(true)}
-    <div class="info"><div><span>総合</span><strong>${total(G.st)}</strong></div><div><span>戦績</span><strong>${G.runs}戦${G.rec[0]}勝</strong></div><div><span>獲得賞金</span><strong>${yen(G.prize)}</strong></div><div><span>状態</span><strong>${G.rest?`休養中（あと${G.rest}レース）`:'出走可能'}</strong></div></div>
+    <div class="info"><div><span>総合</span><strong>${total(G.st)}</strong></div><div><span>戦績</span><strong>${G.runs}戦${G.rec[0]}勝</strong></div><div><span>獲得賞金</span><strong>${yen(G.prize)}</strong></div><div><span>状態</span><strong>${G.rest?`休養中（${G.restWhy?esc(G.restWhy)+'・':''}あと${G.rest}レース）`:'出走可能'}</strong></div></div>
     <div class="row"><button class="btn" id="ct" data-primary>現役続行（${G.age+1}歳へ）</button><button class="btn red" id="rt">引退させる</button></div>`);
   $('#ct').onclick=()=>{addLog(`${G.age+1}歳も現役続行`);G.age++;G.q=0;G.step='grow';proceed()};
   $('#rt').onclick=()=>finish('choice');
