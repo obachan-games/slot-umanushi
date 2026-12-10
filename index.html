@@ -278,7 +278,7 @@ const GRADES={OP:{mean:255,aim:300,field:14},G3:{mean:272,aim:320,field:16},G2:{
 const FEM_OFF=10; // 牝馬限定戦は相手がやや弱い
 // 難易度：相手を全体に強化（勝ち負けの目安も同じだけ上がる）。G1ほど強化幅を大きく
 // 古馬のオープンは、3歳G1（クラシック）を勝った平均的な馬（4歳で総合330前後）が勝ち負けになる強さ。重賞はもっと強い
-const HARD={cls:[42,42,42,42],g:{OP:25,G3:43,G2:47,G1:52,INT:52}};
+const HARD={cls:[42,42,42,42],g:{OP:25,G3:48,G2:54,G1:62,INT:62}};
 CLASSES.forEach((c,i)=>{c.mean+=HARD.cls[i];c.aim+=HARD.cls[i]});
 for(const k in HARD.g){GRADES[k].mean+=HARD.g[k];GRADES[k].aim+=HARD.g[k]}
 // 地方の交流G1：J1=JpnI、LG1=地方開催の国際G1（東京大賞典）
