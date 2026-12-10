@@ -103,6 +103,8 @@ h3.sec{font-size:22px;margin-top:6px}
 .apt i.k{color:var(--ink);background:light-dark(#fff4cc,#2c2a12)}
 .rtb{position:absolute;right:max(4vw,16px);bottom:calc(12px + env(safe-area-inset-bottom));width:68px;height:62px;padding:0;border:2px solid #b5523f;border-radius:10px;color:#f6d6cc;font-family:inherit;font-size:12px;font-weight:700;line-height:1.3;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;background:linear-gradient(to top,rgba(200,55,40,.92) var(--p,0%),rgba(0,0,0,.25) var(--p,0%))}.rtb:disabled{opacity:.35;cursor:default}.rtb[hidden]{display:none}.rtb small{display:block;font-size:10px;font-weight:400;opacity:.85}
 @media(max-width:820px){.fx.rt{padding-right:calc(max(4vw,16px) + 92px)}}
+.mourn h2,.mourn .nick{color:light-dark(#4a5560,#b8c2cc)}.mourn{filter:saturate(.4)}
+.mournbox{background:light-dark(#eceff1,#1c2328);border-left:5px solid #6b7780;padding:10px 14px;border-radius:10px;font-size:15px;margin:10px 0}
 .talk{background:light-dark(#fbf4df,#2a2410);border-left:5px solid var(--gold);padding:10px 14px;border-radius:10px;font-size:15px;margin:10px 0}.talk b{display:block;font-size:13px;color:light-dark(#8a6400,var(--gold2))}
 .nick{font-size:22px;font-weight:900;color:light-dark(#9a6b00,var(--gold2));margin:2px 0 8px}.nick small{font-size:13px;font-weight:700;color:var(--mut);margin-right:6px}
 .hintbox{background:light-dark(#eef7f1,#14271d);border-left:5px solid #2f9e6b;padding:10px 14px;border-radius:10px;font-size:15px}
@@ -264,13 +266,15 @@ const SHIFT={early:[1.4,1.4,1.2,.9,.6,.4],normal:[.2,.2,.2,.2,.2,.2],late:[-1,-1
 const POST=-1.4; // 6歳以降・限界前のスロット（控えめな伸び）
 // 故障率
 // レース(1出走あたり): JRAの報告 骨折 約12.1件/1000出走、重度(競走能力に関わる) 0.71件/1000出走 をもとに配分
-const INJ_RACE={fatal:.0007,heavy:.004,light:.008};
+// 予後不良：JRAの死亡は約1.1件/1000出走。ゲームでは少し下げて0.4件/1000出走（レースのみ）
+const INJ_RACE={dead:.0004,fatal:.0007,heavy:.004,light:.008};
 // 調教(半期あたり): 公的な統計が乏しいため推定値
 const INJ_TRAIN={fatal:.001,heavy:.01,light:.02};
 const INJ={
  light:{n:'軽度',ex:['骨膜炎（ソエ）','挫跖','軽い骨片骨折','筋肉痛（コズミ）','蹄の不安'],rest:[1,2],drop:[0,0]},
  heavy:{n:'重度',ex:['屈腱炎','管骨骨折','繋靱帯炎','種子骨骨折'],rest:[3,4],drop:[3,8]},
- fatal:{n:'競走能力喪失',ex:['重度の骨折','屈腱断裂','重度の靱帯損傷']}};
+ fatal:{n:'競走能力喪失',ex:['重度の骨折','屈腱断裂','重度の靱帯損傷']},
+ dead:{n:'予後不良',ex:['右上腕骨骨折','左第1指骨粉砕骨折','右第3中手骨開放骨折','左橈骨骨折','右種子骨粉砕骨折']}};
 const TYPE={early:'早熟',normal:'通常',late:'晩成'};
 const SEX={M:'牡',F:'牝'};
 const HALF=['上半期','上半期','下半期','下半期'];
@@ -697,7 +701,7 @@ const slotGain=()=>{const k=setOf()-1;return G.age<=5?roll(TIERS,SHIFT[G.type][G
 // ピーク（成長の限界）を過ぎた馬は故障しやすい：過ぎて1年目2倍・2年目3倍・3年目以降4倍
 const pastPeak=()=>G?Math.max(0,G.age-G.limit):0;
 const injMul=()=>1+Math.min(pastPeak(),3);
-const rollInj=(t0,m=injMul())=>{const t={fatal:t0.fatal*m,heavy:t0.heavy*m,light:t0.light*m},r=Math.random();return r<t.fatal?'fatal':r<t.fatal+t.heavy?'heavy':r<t.fatal+t.heavy+t.light?'light':null};
+const rollInj=(t0,m=injMul())=>{const t={dead:(t0.dead||0)*m,fatal:t0.fatal*m,heavy:t0.heavy*m,light:t0.light*m};let r=Math.random();if(r<t.dead)return'dead';r-=t.dead;return r<t.fatal?'fatal':r<t.fatal+t.heavy?'heavy':r<t.fatal+t.heavy+t.light?'light':null};
 
 /* ---------- SE（音声ファイルなし・Web Audioで合成） ----------
    作りの方針（パチンコ・パチスロの音作りの定石より）
@@ -790,6 +794,8 @@ const SE=(()=>{
     injury:()=>{[0,.32].forEach(o=>{tone('square',N(64),o,.14,.07,{lp:1500});tone('square',N(60),o+.15,.14,.07,{lp:1500})})},
     bonus:()=>{S.kyuin(0,.8);arp([72,76,79,84],.55,.09,.12,.1,'sawtooth',{lp:3000});chord([76,79,84,88],.92,1,.3)},
     retire:()=>chord([60,64,67,71,74],0,2.6,.3,'triangle',{lp:3000,att:.3,rel:1.6}),
+    // 予後不良：ファンファーレは鳴らさず、低く静かな和音だけ
+    mourn:()=>chord([45,52,57,60],0,3.4,.12,'sine',{lp:1200,att:.8,rel:2.4}),
     // カットイン：シャキーン（ノイズの上昇）＋衝撃音＋和音。色が上がるほど音を重ねる
     cutin:(lv='red')=>{
       noise(0,.28,.32,{f:300,f1:7000,q:.6,att:.02});tone('sine',[95,38],.16,.5,.55,{glide:.45});
@@ -812,7 +818,7 @@ const SE=(()=>{
     duck(ms,delay=0){if(!ctx||!out)return;const t=ctx.currentTime+delay;out.gain.cancelScheduledValues(t);out.gain.setValueAtTime(out.gain.value,t);out.gain.linearRampToValueAtTime(0,t+.03);out.gain.setValueAtTime(0,t+ms/1000);out.gain.linearRampToValueAtTime(cfg.vol,t+ms/1000+.02)},
   };
 })();
-const SE_LIST=[['click','ボタン'],['lever','レバーオン'],['stop','リール停止'],['stopHi','停止（伸び大）'],['stopMinus','停止（マイナス）'],['chance','チャンス告知'],['premium','プレミア告知'],['jingle','いい伸び'],['atari','当たり'],['oatari','大当たり'],['down','衰え'],['bonus','ボーナス確定'],['gate','ゲートオープン'],['crowd','最後の直線'],['win','1着'],['place','2〜3着'],['coins','賞金'],['promo','昇級'],['injury','故障'],['retire','引退'],['ci:blue','カットイン青'],['ci:green','カットイン緑'],['ci:red','カットイン赤'],['ci:gold','カットイン金'],['ci:rainbow','カットイン虹'],['puchun','暗転（プチュン）'],['freeze','フリーズ']];
+const SE_LIST=[['click','ボタン'],['lever','レバーオン'],['stop','リール停止'],['stopHi','停止（伸び大）'],['stopMinus','停止（マイナス）'],['chance','チャンス告知'],['premium','プレミア告知'],['jingle','いい伸び'],['atari','当たり'],['oatari','大当たり'],['down','衰え'],['bonus','ボーナス確定'],['gate','ゲートオープン'],['crowd','最後の直線'],['win','1着'],['place','2〜3着'],['coins','賞金'],['promo','昇級'],['injury','故障'],['retire','引退'],['mourn','予後不良'],['ci:blue','カットイン青'],['ci:green','カットイン緑'],['ci:red','カットイン赤'],['ci:gold','カットイン金'],['ci:rainbow','カットイン虹'],['puchun','暗転（プチュン）'],['freeze','フリーズ']];
 const sePlay=k=>{
   if(k==='stopHi')return SE.play('stop',4);
   // カットインは見た目も試せる
@@ -830,6 +836,7 @@ const addLog=(t,win)=>{G.log.unshift({w:`${G.age}歳${QN[G.q]}`,t,win:!!win});G.
 function injure(kind,where){
   const d=INJ[kind],name=pick(d.ex);
   G.inj=(G.inj||0)+1;
+  if(kind==='dead'){G.dead=true;G.retire=`${where}に${name}を発症し、予後不良`;addLog(`${where}に${name}…予後不良`);return{kind,name}}
   if(kind==='fatal'){G.retire=`${where}に${name}を発症し、競走能力を喪失`;addLog(`${where}に${name}…競走能力喪失`);return{kind,name}}
   const rest=ri(...d.rest),ch={};
   if(rest>=(G.rest||0))G.restWhy=name;
@@ -841,6 +848,7 @@ function injure(kind,where){
 }
 function injHtml(j,after){
   if(!j)return'';
+  if(j.kind==='dead')return`<div class="mournbox"><b>${esc(j.name)}を発症…</b><br>懸命の処置もかなわず、予後不良と診断されました。${esc(G.name)}は天国へ旅立ちました。</div>`;
   if(j.kind==='fatal')return`<div class="alert"><b>${esc(j.name)}を発症…</b><br>競走能力を喪失したため、${esc(G.name)}はこのまま引退となります。</div>`;
   return`<div class="alert"><b>${after}${esc(j.name)}が判明（${INJ[j.kind].n}の故障）</b><br>約${j.rest*3}か月（${j.rest}レース分）の休養が必要です。${j.sum?`<br>能力低下：${STATS.filter(([k])=>j.ch[k]).map(([k,n])=>`${n}${sgn(j.ch[k])}`).join('、')}（総合${sgn(j.sum)}）`:''}</div>`;
 }
@@ -863,7 +871,7 @@ function ownerCard(){
     <dt>重賞勝ち</dt><dd>${W.filter(x=>GRADED.includes(x.grade)).length}勝</dd><dt>G1勝ち</dt><dd>${W.filter(x=>isTop(x.grade)).length}勝</dd>
     <dt>馬主の実績</dt><dd>${na} / ${ACH.length}</dd>${best?`<dt>最高賞金の馬</dt><dd>${esc(best.name)}</dd><dt></dt><dd>${yen(best.prize)}</dd>`:''}</dl>`;
   $('#logh').textContent='最近引退した馬';
-  $('#log').innerHTML=L.length?L.slice(0,8).map(r=>`<li class="rh"><b>${esc(r.name)}${(r.titles||[]).length?`<small class="g">${esc(r.titles[0])}</small>`:(r.wins||[]).length?`<small class="g">重賞${r.wins.length}勝</small>`:''}</b><span>${esc(r.date||'')}　${r.runs}戦${(r.rec||[])[0]||0}勝　${yen(r.prize)}</span></li>`).join(''):'<li><span>まだいません</span></li>';
+  $('#log').innerHTML=L.length?L.slice(0,8).map(r=>`<li class="rh"><b>${esc(r.name)}${(r.titles||[]).length?`<small class="g">${esc(r.titles[0])}</small>`:(r.wins||[]).length?`<small class="g">重賞${r.wins.length}勝</small>`:''}</b><span>${esc(r.date||'')}${r.why==='dead'?'　予後不良':''}　${r.runs}戦${(r.rec||[])[0]||0}勝　${yen(r.prize)}</span></li>`).join(''):'<li><span>まだいません</span></li>';
   $('#chips').innerHTML='';
 }
 function renderCard(){
@@ -871,8 +879,8 @@ function renderCard(){
   $('#logh').textContent='戦績ログ';
   const t=total(G.st),[w1,w2,w3]=G.rec,out=G.runs-w1-w2-w3;
   const cls=G.cls<4?CLASSES[G.cls].n.replace('戦',''):'オープン';
-  const cond=G.done?'引退':G.retire?'競走能力喪失':G.rest?`休養中（${G.restWhy?esc(G.restWhy)+'・':''}あと${G.rest}レース）`:'出走可能';
-  $('#card').innerHTML=`<div class="hname">${silk(G.silk)}<div><h2>${esc(G.name)}</h2><div class="sub">${SEX[G.sex]}${G.age}歳・${G.done?'引退':cls}${G.intl&&!G.done?'・<b class="intl">海外挑戦可</b>':''}</div></div></div>
+  const cond=G.done?(G.why==='dead'?'予後不良':'引退'):G.retire?(G.dead?'予後不良':'競走能力喪失'):G.rest?`休養中（${G.restWhy?esc(G.restWhy)+'・':''}あと${G.rest}レース）`:'出走可能';
+  $('#card').innerHTML=`<div class="hname">${silk(G.silk)}<div><h2>${esc(G.name)}</h2><div class="sub">${SEX[G.sex]}${G.age}歳・${G.done?(G.why==='dead'?'予後不良':'引退'):cls}${G.intl&&!G.done?'・<b class="intl">海外挑戦可</b>':''}</div></div></div>
   ${STATS.map(([k,n])=>`<div class="stat"><span>${n}</span><span class="bar"><i style="width:${G.st[k]}%"></i></span><span class="v">${G.st[k]}</span><span class="gr ${grade(G.st[k])}">${grade(G.st[k])}</span></div>`).join('')}
   <div class="tot"><span>総合</span><span class="num">${t}</span></div>
   <dl class="facts"><dt>状態</dt><dd class="${G.rest||G.retire?'warn':''}">${cond}</dd><dt>戦績</dt><dd>${G.runs}戦${w1}勝 (${w1}-${w2}-${w3}-${out})</dd><dt>獲得賞金</dt><dd>${yen(G.prize)}</dd>${!G.done&&G.age===3&&(G.rights||[]).length?`<dt>優先出走権</dt><dd>${G.rights.join('・')}</dd>`:''}${crownHtml()}<dt>調教</dt><dd>${G.spins} 回</dd><dt>成長型</dt><dd>${G.done?TYPE[G.type]:'？？？'}</dd><dt>設定</dt><dd>${G.done?`<b>設定${setOf()}</b>`:'？？？'}</dd><dt>当たり回数</dt><dd>${G.hits||0}回 / ${G.spins}回 <span class="note">（+10以上）</span></dd></dl>
@@ -904,7 +912,7 @@ function title(){
       <li>3勝クラスか重賞を勝つとオープン入りし、次走を3つから選べます（オープン特別かリステッド（L）が必ず1つ入ります）。リステッドはオープン特別と重賞の間の格です。G1を勝つと海外G1も加わります。</li>
       <li>馬ごとに得意な距離（短距離〜長距離）と馬場（芝・ダート）があります。最初は分からず、走るたびの厩舎コメントで見えてきます。合わない条件では走りが大きく落ちます。次走の候補には適性に合うレースが必ず1つ入り、馬場の適性が分かると合う馬場のレースだけに出ます。</li>
       <li>牝馬は牝馬限定戦にも出走し、混合戦では斤量2kg減で少し有利。</li>
-      <li>レースや調教で故障することがあります。重い故障は長期休養と能力低下、最悪の場合は引退です。成長の限界（ピーク）を過ぎた馬は故障しやすくなります（過ぎて1年目2倍・2年目3倍・3年目以降4倍）。5歳からは調教師がひとこと。まだ走れるのか、ピークを過ぎたのかを、それとなく教えてくれます。</li>
+      <li>レースや調教で故障することがあります。重い故障は長期休養と能力低下、最悪の場合は引退、ごくまれにレース中の故障で予後不良（死亡）となることもあります。成長の限界（ピーク）を過ぎた馬は故障しやすくなります（過ぎて1年目2倍・2年目3倍・3年目以降4倍）。5歳からは調教師がひとこと。まだ走れるのか、ピークを過ぎたのかを、それとなく教えてくれます。</li>
       <li>3歳は牡馬・牝馬クラシック、古馬は春・秋の古馬三冠や春秋二冠に挑めます。三冠の路線を選ぶと、その期は2〜3戦を連続で走ります。達成すると称号とボーナス賞金。</li>
       <li>スロットで大きく伸びるときや重賞の最後の直線では、カットインが入ることも。青＜緑＜赤＜金＜虹の順に期待度が高く、金・虹は確定です。格上のG1を勝つときは、まれに画面が暗転することも…。</li>
       <li>レースを勝つと「勝利ボーナススロット」で能力アップ（重賞・G1ほど伸びやすい）。2〜3着でも少し伸びます。総合が勝ち負けの目安に届いていないのに勝つと「格上挑戦勝利ボーナス」で、勝利ボーナススロットに総合+3〜5が上乗せされます。</li>
@@ -980,7 +988,7 @@ function birth(name){
 function proceed(){
   playing=true;
   save();
-  if(G.retire)return finish('inj');
+  if(G.retire)return finish(G.dead?'dead':'inj');
   if(G.step==='grow'){
     if(G.q%2===0){viewSlot();return}
     G.step='race';
@@ -1272,7 +1280,7 @@ async function runRace(r){
   document.querySelectorAll('#stage button').forEach(b=>b.disabled=true);
   const intl=r.grade==='INT';G.excl=null;
   const od=oddsOf(r); // 発走前のオッズ（馬柱に残す）
-  const kind=rollInj(INJ_RACE),stop=kind==='fatal';
+  const kind=rollInj(INJ_RACE),stop=kind==='fatal'||kind==='dead';
   const field=[{name:G.name,me:true,tot:total(G.st)}];
   const names=new Set([G.name]);
   for(let i=1;i<r.field;i++){let n;do{n=intl&&Math.random()<.75?pick(FOREIGN):randName()}while(names.has(n));names.add(n);field.push({name:n,tot:clamp(Math.round(r.mean+gauss()*22),20,480)})}
@@ -1384,7 +1392,7 @@ async function runRace(r){
     <div class="row"><button class="btn" id="nx" data-primary>次へ</button></div>`;
   renderCard();toTop();$('#nx').onclick=proceed;
   // 結果の音（負けでお祝いの音は鳴らさない）
-  SE.play(stop?'injury':pos===1?'win':pos<=3?'place':'lose');
+  SE.play(kind==='dead'?'mourn':stop?'injury':pos===1?'win':pos<=3?'place':'lose');
   if(earn)SE.play('coins',clamp(Math.round(Math.log10(earn+1)*4)-4,2,24),pos===1?1.6:.4);
   if(promo&&!stop)setTimeout(()=>SE.play('promo'),pos===1?2300:700);
   if(j&&!stop)setTimeout(()=>SE.play('injury'),2900);
@@ -1426,6 +1434,9 @@ function epithet(R,rnd=Math.random){
   const up=won(x=>x.up),upGr=won(x=>x.up&&GRADED.includes(x.grade)),upG1=won(x=>x.up&&TOPG.includes(x.grade)),op=won(x=>x.grade==='OP'||x.grade==='L');
   const has=t=>ts.some(x=>String(x).startsWith(t));
   const L=[
+   [R.why==='dead'&&g1>=1,['星になった名馬','永遠のG1馬','天に駆けた英雄']],
+   [R.why==='dead'&&gw>=1,['星になった勇者','天に駆けた重賞馬','永遠の勇者']],
+   [R.why==='dead',['星になった馬','天に駆けた馬','空へ還った馬']],
    [has('三冠馬'),['三冠の覇者','伝説の三冠馬','クラシックの絶対王者']],
    [has('牝馬三冠'),['ティアラの女王','三冠の女王','樫の頂に立つ女王']],
    [has('ダート三冠'),['砂の三冠王','ダートの覇王']],
@@ -1465,13 +1476,14 @@ function finish(why){
   G.done=true;G.why=why;
   let stored=true;
   playing=false;
-  if(!G.archived){G.nick=epithet({...G,titles:titleList(G.titles)});SE.play('retire');addLog(why==='age'?'9歳で引退':why==='inj'?'故障により引退':why==='maiden'?'未勝利のまま引退':'引退');const L=loadStable();L.unshift(record(why));stored=saveStable(L);G.achNewF=checkAch(true);G.archived=true;setTimeout(()=>achCI(G.achNewF,1200),0)}
+  if(!G.archived){G.nick=epithet({...G,titles:titleList(G.titles)});SE.play(why==='dead'?'mourn':'retire');addLog(why==='dead'?'予後不良':why==='age'?'9歳で引退':why==='inj'?'故障により引退':why==='maiden'?'未勝利のまま引退':'引退');const L=loadStable();L.unshift(record(why));stored=saveStable(L);G.achNewF=checkAch(true);G.archived=true;if(why!=='dead')setTimeout(()=>achCI(G.achNewF,1200),0)}
   save();
   const [w1,w2,w3]=G.rec;
-  const msg=why==='maiden'?'3歳のうちに勝ち上がれず、中央競馬を引退することになりました（地方競馬へ移籍）。':why==='age'?'9歳シーズンを走り切り、ターフを去りました。':why==='inj'?`${esc(G.retire)}。ターフを去ることになりました。`:'お疲れさまでした。';
-  stage(`<h2>${esc(G.name)} 引退</h2>
+  const msg=why==='maiden'?'3歳のうちに勝ち上がれず、中央競馬を引退することになりました（地方競馬へ移籍）。':why==='age'?'9歳シーズンを走り切り、ターフを去りました。':why==='inj'?`${esc(G.retire)}。ターフを去ることになりました。`:why==='dead'?`${esc(G.retire)}。懸命の処置もかなわず、${esc(G.name)}は天国へ旅立ちました。たくさんの思い出をありがとう。安らかに。`:'お疲れさまでした。';
+  const dead=why==='dead';
+  stage(`<div class="${dead?'mourn':''}"><h2>${esc(G.name)} ${dead?'<span class="sub">予後不良</span>':'引退'}</h2>
     <p class="nick"><small>この馬の異名</small>「${esc(G.nick||nickOf(record(why)))}」</p>
-    <p class="lead">${msg}</p>
+    <p class="lead">${msg}</p></div>
     <div><span class="sub">総獲得賞金</span><div class="big1">${yen(G.prize)}</div></div>
     <div class="info"><div><span>通算成績</span><strong>${G.runs}戦${w1}勝</strong></div><div><span>着度数</span><strong>${w1}-${w2}-${w3}-${G.runs-w1-w2-w3}</strong></div><div><span>最終総合</span><strong>${total(G.st)}</strong></div><div><span>性別</span><strong>${SEX[G.sex]}馬</strong></div><div><span>適性</span><strong>${aptTxt(G.apt)}</strong></div><div><span>成長型</span><strong>${TYPE[G.type]}（限界${G.limit}歳）</strong></div><div><span>設定</span><strong>設定${setOf()}</strong></div><div><span>当たり（+10以上）</span><strong>${G.hits||0}回 / ${G.spins}回</strong></div><div><span>故障</span><strong>${G.inj||0}回</strong></div></div>
     ${titleList(G.titles).length?`<p class="lead">${titleList(G.titles).map(t=>`<span class="ttl">${esc(t)}</span>`).join('')}</p>`:''}
@@ -1530,7 +1542,7 @@ function pastPNG(R){
   x.fillText(fit(R.name,tw*.62,30,'900'),PAD,PAD+30);
   {const nw=x.measureText(R.name).width+12;x.fillStyle='#9a6b00';x.fillText(fit(`「${nickOf(R)}」`,tw-nw,20,'900'),PAD+nw,PAD+30);x.fillStyle='#13201a'}
   x.fillStyle='#333';
-  x.fillText(fit(`${SEX[R.sex]}・${R.age}歳引退　${R.runs}戦${w1}勝（${w1}-${w2}-${w3}-${out}）　総賞金 ${yen(R.prize)}`,tw,15,'700'),PAD,PAD+58);
+  x.fillText(fit(`${SEX[R.sex]}・${R.age}歳${R.why==='dead'?'・予後不良':'引退'}　${R.runs}戦${w1}勝（${w1}-${w2}-${w3}-${out}）　総賞金 ${yen(R.prize)}`,tw,15,'700'),PAD,PAD+58);
   x.fillText(fit(`適性：${aptTxt(R.apt)}　成長型：${TYPE[R.type]}（限界${R.limit}歳）${R.set?'　設定'+R.set:''}　最終総合：${R.tot}`,tw,14,'400'),PAD,PAD+80);
   x.fillText(fit(`${(R.titles||[]).length?'【'+R.titles.join('・')+'】':''}主な勝ち鞍：${R.wins.length?R.wins.join('、'):'重賞勝ちなし'}`,tw,14,'400'),PAD,PAD+101);
   H.forEach((h,i)=>{
@@ -1597,7 +1609,7 @@ function viewStable(sort='prize'){
     <p class="lead">これまでに引退した${L.length}頭。馬名を押すと馬柱を見られます。</p>
     <div class="row seg"><span class="sub">並び替え</span>${Object.entries(SORTS).map(([k,[n]])=>`<button class="btn ghost ${k===sort?'on':''}" data-s="${k}">${n}</button>`).join('')}</div>
     ${L.length?`<div class="scroll"><table class="res stack"><thead><tr><th>馬名</th><th>性</th><th>戦績</th><th style="text-align:right">総賞金</th><th>主な勝ち鞍</th><th>適性</th><th>成長型・設定</th><th>引退</th></tr></thead><tbody>
-    ${L.map(h=>`<tr><td data-l="馬名"><button class="lnk" data-id="${h.id}">${esc(h.name)}</button><br><span class="note">「${esc(nickOf(h))}」</span></td><td data-l="性">${SEX[h.sex]}</td><td data-l="戦績">${h.runs}戦${h.rec[0]}勝</td><td data-l="総賞金" class="r">${yen(h.prize)}</td><td data-l="主な勝ち鞍">${(h.titles||[]).length?`<b>${esc(h.titles.join('・'))}</b><br>`:''}${h.wins.length?esc(h.wins.slice(0,2).join('、'))+(h.wins.length>2?` ほか${h.wins.length-2}`:''):'—'}</td><td data-l="適性">${h.apt?aptTxt(h.apt):'—'}</td><td data-l="成長型">${TYPE[h.type]}${h.set?`<br><span class="note">設定${h.set}</span>`:''}</td><td data-l="引退">${h.age}歳・${esc(h.date)}</td></tr>`).join('')}</tbody></table></div>`
+    ${L.map(h=>`<tr><td data-l="馬名"><button class="lnk" data-id="${h.id}">${esc(h.name)}</button><br><span class="note">「${esc(nickOf(h))}」</span></td><td data-l="性">${SEX[h.sex]}</td><td data-l="戦績">${h.runs}戦${h.rec[0]}勝</td><td data-l="総賞金" class="r">${yen(h.prize)}</td><td data-l="主な勝ち鞍">${(h.titles||[]).length?`<b>${esc(h.titles.join('・'))}</b><br>`:''}${h.wins.length?esc(h.wins.slice(0,2).join('、'))+(h.wins.length>2?` ほか${h.wins.length-2}`:''):'—'}</td><td data-l="適性">${h.apt?aptTxt(h.apt):'—'}</td><td data-l="成長型">${TYPE[h.type]}${h.set?`<br><span class="note">設定${h.set}</span>`:''}</td><td data-l="引退">${h.age}歳・${esc(h.date)}${h.why==='dead'?'<br><span class="note">予後不良</span>':''}</td></tr>`).join('')}</tbody></table></div>`
     :'<p class="lead">まだ引退した馬はいません。最初の1頭を育ててみましょう。</p>'}
     <div class="row"><button class="btn" id="bk" data-primary>戻る</button></div>`);
   document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>viewStable(b.dataset.s));
@@ -1607,12 +1619,12 @@ function viewStable(sort='prize'){
 function viewHorse(id,sort){
   const R=loadStable().find(h=>h.id===id);if(!R)return viewStable(sort);
   const [w1,w2,w3]=R.rec;
-  stage(`<div class="hname">${silk(R.silk)}<div><h2>${esc(R.name)}</h2><div class="sub">${SEX[R.sex]}・${R.age}歳で引退（${esc(R.date)}）</div></div></div>
+  stage(`<div class="hname">${silk(R.silk)}<div><h2>${esc(R.name)}</h2><div class="sub">${SEX[R.sex]}・${R.age}歳で${R.why==='dead'?'天国へ（予後不良）':'引退'}（${esc(R.date)}）</div></div></div>
     <p class="nick"><small>この馬の異名</small>「${esc(nickOf(R))}」</p>
     <div class="info"><div><span>総賞金</span><strong>${yen(R.prize)}</strong></div><div><span>通算成績</span><strong>${R.runs}戦${w1}勝</strong></div><div><span>着度数</span><strong>${w1}-${w2}-${w3}-${R.runs-w1-w2-w3}</strong></div><div><span>最終総合</span><strong>${R.tot}</strong></div><div><span>適性</span><strong>${R.apt?aptTxt(R.apt):'—'}</strong></div><div><span>成長型</span><strong>${TYPE[R.type]}（限界${R.limit}歳）</strong></div>${R.set?`<div><span>設定</span><strong>設定${R.set}</strong></div>`:''}<div><span>故障</span><strong>${R.inj}回</strong></div></div>
     ${(R.titles||[]).length?`<p class="lead">${R.titles.map(t=>`<span class="ttl">${esc(t)}</span>`).join('')}</p>`:''}
     <p class="lead"><b>主な勝ち鞍：</b>${R.wins.length?R.wins.map(esc).join('、'):'重賞勝ちなし'}</p>
-    ${R.why==='inj'&&R.retire?`<p class="note">${esc(R.retire)}のため引退</p>`:R.why==='maiden'?'<p class="note">未勝利のまま引退（地方競馬へ移籍）</p>':''}
+    ${R.why==='dead'&&R.retire?`<p class="note">${esc(R.retire)}。安らかに。</p>`:R.why==='inj'&&R.retire?`<p class="note">${esc(R.retire)}のため引退</p>`:R.why==='maiden'?'<p class="note">未勝利のまま引退（地方競馬へ移籍）</p>':''}
     <h3 class="sec">馬柱（全${R.hist.length}戦・左が最新）</h3>
     ${pastHtml(R)}
     <div class="row"><button class="btn ghost" id="mk">馬柱を画像にする</button><button class="btn ghost" id="del">一覧から削除</button></div>
