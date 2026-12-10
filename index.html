@@ -825,7 +825,7 @@ function title(){
       <li>未勝利戦は3歳の7〜9月まで。その後は未勝利のまま1勝クラスに格上挑戦し、3歳の終わりまでに勝てなければ引退です。</li>
       <li>5歳の終わりから毎年、引退か現役続行かを選択。9歳の終わりで引退です。</li>
       <li>レース選びのカードには、勝ち負けの目安との差（届いている＝緑、あと20以内＝黄、足りない＝赤）と、能力から計算した単勝オッズ・人気が出ます。</li>
-      <li>地方の交流G1（JpnⅠ・東京大賞典）はダートの大レース。中央馬の枠が少ないので出走しにくい（G1を勝った馬は必ず出走できます）。相手は中央のG1より少し弱めです。3歳は羽田盃・東京ダービー・ジャパンダートクラシックの「ダート三冠」もあります。</li>
+      <li>地方の交流G1（JpnⅠ・東京大賞典）はダートの大レース。中央馬の枠が少ないので出走しにくい（2〜3歳限定のレースは3勝クラス以上なら8割。重賞を勝つほど出やすくなり、1勝で7割・2勝で8割・3勝以上で9割、G1を勝った馬は必ず出走できます）。相手は中央のG1より少し弱めです。3歳は羽田盃・東京ダービー・ジャパンダートクラシックの「ダート三冠」もあります。</li>
       <li>G1制覇や三冠、生涯賞金などの大記録を達成すると「馬主の実績」として称号を獲得。馬が変わっても残ります。</li>
     </ul>
     <div class="namebox">
@@ -1076,6 +1076,12 @@ function entryChance(r){
   let p=ENTRY[r.classic?'classic':r.grade][G.cls];
   // 古馬混合は賞金上位の古馬が優先。条件馬が古馬G1に入るのはほぼ無理
   if(G.cls<4&&(r.cond==='U3'||r.cond==='U4'))p=r.grade==='G1'?[0,0,.05,.15][G.cls]:p*.5;
+  // 地方のG1：2〜3歳限定は3勝クラス以上なら8割。重賞の勝ち数が多いほど優先（1勝7割・2勝8割・3勝以上9割）
+  if(r.grade==='J1'||r.grade==='LG1'){
+    if((r.cond==='A2'||r.cond==='A3')&&G.cls>=3)p=Math.max(p,.8);
+    const gw=(G.hist||[]).filter(h=>h.pos===1&&GRADED.includes(h.grade)).length;
+    if(gw)p=Math.max(p,[0,.7,.8,.9][Math.min(gw,3)]);
+  }
   return p;
 }
 const chanceTag=r=>{const p=entryChance(r);if(localG1Sure(r))return'<span class="ok">G1馬のため出走確定</span>';return r.classic&&(G.rights||[]).includes(r.name)?'<span class="ok">優先出走権あり</span>':p<1?`<span class="${p<.3?'lo':''}">出走できる確率 ${Math.round(p*100)}%</span>`:''};
