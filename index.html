@@ -211,7 +211,8 @@ a.btn{display:inline-flex;align-items:center;min-height:44px;padding:10px 22px;b
 .delta{color:#2f9e6b;font-weight:900}.delta.neg{color:var(--red)}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:20px;align-items:center}
 .hero svg{width:100%;height:auto}
-.rules{margin:0;padding-left:1.2em;font-size:15px}
+.rules{margin:0;padding:12px 14px 12px 2em;font-size:15px;background:var(--soft);border-radius:10px}
+.rules[hidden]{display:none}
 .rules li{margin:3px 0}
 input[type=text]{font:inherit;font-size:16px;padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:var(--soft);color:var(--ink);min-height:44px;width:min(100%,280px)}
 .note{font-size:13px;color:var(--mut)}
@@ -809,7 +810,8 @@ function title(){
   stage(`<div class="hero"><div>
     <h2>スロットで鍛え、G1を獲れ。</h2>
     <p class="lead">あなたは馬主。生まれた仔馬をスロットで育て、未勝利戦からG1、そして海外の大レースへ。引退までにどれだけ賞金を稼げるかに挑みます。</p></div>${silk(demo)}</div>
-    <ul class="rules">
+    <div class="row"><button class="btn ghost" id="rlb" aria-expanded="false" aria-controls="rules">ゲームの説明を見る</button></div>
+    <ul class="rules" id="rules" hidden>
       <li>能力は「スピード・スタミナ・瞬発力・パワー・根性」(各1〜100)。合計が「総合」＝馬の強さ。</li>
       <li>半期ごとに調教（スロット）。1回で5つの能力すべてが+0〜+20伸びます。成長の限界を過ぎるとマイナスが出始めます。</li>
       <li>成長型(早熟・通常・晩成)は引退するまで秘密。伸び方から見抜きましょう。</li>
@@ -843,6 +845,7 @@ function title(){
     <p class="note">進行と過去の馬は、このブラウザに自動保存されます。</p>`);
   $('#stb').onclick=()=>viewStable();
   $('#acb').onclick=()=>viewAch();
+  $('#rlb').onclick=()=>{const u=$('#rules'),open=u.hidden;u.hidden=!open;$('#rlb').setAttribute('aria-expanded',open);$('#rlb').textContent=open?'説明を閉じる':'ゲームの説明を見る'};
   $('#seon').onchange=e=>{SE.setOn(e.target.checked);syncSeb()};
   $('#sevol').oninput=e=>SE.setVol(+e.target.value);
   document.querySelectorAll('[data-se]').forEach(b=>b.onclick=()=>{SE.unlock();sePlay(b.dataset.se)});
