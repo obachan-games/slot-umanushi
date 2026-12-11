@@ -105,6 +105,7 @@ h3.sec{font-size:22px;margin-top:6px}
 @media(max-width:820px){.fx.rt{padding-right:calc(max(4vw,16px) + 92px)}}
 .mourn h2,.mourn .nick{color:light-dark(#4a5560,#b8c2cc)}.mourn{filter:saturate(.4)}
 .mournbox{background:light-dark(#eceff1,#1c2328);border-left:5px solid #6b7780;padding:10px 14px;border-radius:10px;font-size:15px;margin:10px 0}
+.wins{display:grid;gap:5px;margin-top:6px}.wr{display:flex;gap:8px;align-items:baseline;line-height:1.5}.wins .gb{flex:none;width:4.8em;text-align:center;font-family:"Dela Gothic One";font-size:13px;padding:1px 0;border-radius:6px;color:#fff}
 .talk{background:light-dark(#fbf4df,#2a2410);border-left:5px solid var(--gold);padding:10px 14px;border-radius:10px;font-size:15px;margin:10px 0}.talk b{display:block;font-size:13px;color:light-dark(#8a6400,var(--gold2))}
 .nick{font-size:22px;font-weight:900;color:light-dark(#9a6b00,var(--gold2));margin:2px 0 8px}.nick small{font-size:13px;font-weight:700;color:var(--mut);margin-right:6px}
 .hintbox{background:light-dark(#eef7f1,#14271d);border-left:5px solid #2f9e6b;padding:10px 14px;border-radius:10px;font-size:15px}
@@ -1487,7 +1488,7 @@ function finish(why){
     <div><span class="sub">総獲得賞金</span><div class="big1">${yen(G.prize)}</div></div>
     <div class="info"><div><span>通算成績</span><strong>${G.runs}戦${w1}勝</strong></div><div><span>着度数</span><strong>${w1}-${w2}-${w3}-${G.runs-w1-w2-w3}</strong></div><div><span>最終総合</span><strong>${total(G.st)}</strong></div><div><span>性別</span><strong>${SEX[G.sex]}馬</strong></div><div><span>適性</span><strong>${aptTxt(G.apt)}</strong></div><div><span>成長型</span><strong>${TYPE[G.type]}（限界${G.limit}歳）</strong></div><div><span>設定</span><strong>設定${setOf()}</strong></div><div><span>当たり（+10以上）</span><strong>${G.hits||0}回 / ${G.spins}回</strong></div><div><span>故障</span><strong>${G.inj||0}回</strong></div></div>
     ${titleList(G.titles).length?`<p class="lead">${titleList(G.titles).map(t=>`<span class="ttl">${esc(t)}</span>`).join('')}</p>`:''}
-    <p class="lead"><b>主な勝ち鞍：</b>${G.wins.length?G.wins.map(esc).join('、'):'重賞勝ちなし'}</p>
+    <div class="lead"><b>主な勝ち鞍</b>${winsHtml(G)}</div>
     ${(G.achs||[]).length?`<p class="lead"><b>この馬で獲得した実績：</b><br>${achUp((G.achs||[]).filter(id=>ACH_BY[id]).map(id=>ACH_BY[id][2]))}</p>`:''}
     <h3 class="sec">馬柱（全${(G.hist||[]).length}戦・左が最新）</h3>
     ${pastHtml(G)}
@@ -1501,6 +1502,33 @@ function finish(why){
   $('#stb').onclick=()=>viewStable();
   $('#acb').onclick=()=>viewAch(()=>finish(G.why||'choice'));
   $('#again').onclick=()=>{G=null;try{localStorage.removeItem(KEY)}catch(e){}title()};
+}
+
+/* ---------- 主な勝ち鞍（格ごとに色つきのラベルで分ける。同じレースを何度も勝ったら「×2」） ---------- */
+const WGRP=[['INT','海外G1',['#0ea5e9','#7c3aed'],'#fff'],['G1','G1',['#f9d423','#e8a100'],'#3a2700'],['J1','JpnⅠ',['#ffb347','#e06c00'],'#2a1400'],['G2','G2',['#d7263d','#d7263d'],'#fff'],['G3','G3',['#2f9e6b','#2f9e6b'],'#fff']];
+function winGroups(hist,wins){
+  let won=(hist||[]).filter(h=>h.pos===1);
+  // 馬柱のない古い記録は「レース名(格)」の文字から読む
+  if(!(hist||[]).length&&(wins||[]).length){const inv={};for(const k in GLABEL)if(!inv[GLABEL[k]])inv[GLABEL[k]]=k;won=wins.map(w=>{const m=/^(.*)\((.+)\)$/.exec(w);return m?{name:m[1],grade:inv[m[2]]||m[2]}:null}).filter(Boolean)}
+  return WGRP.map(([g,lab,c,fg])=>{const m=new Map();won.filter(h=>(h.grade==='LG1'?'G1':h.grade)===g).forEach(h=>m.set(h.name,(m.get(h.name)||0)+1));return{g,lab,c,fg,items:[...m].map(([n,k])=>k>1?`${n}×${k}`:n)}}).filter(x=>x.items.length);
+}
+// レース名の途中では切らずに折り返す。max行に入りきらない分は「ほか○レース」
+function wrapItems(items,w,meas,max=99){
+  const fits=a=>meas(a.join('、'))<=w,L=[];let cur=[],used=0;
+  for(let i=0;i<items.length;i++){
+    if(!cur.length||fits([...cur,items[i]])){cur.push(items[i]);used=i+1;continue}
+    if(L.length+1>=max)break;
+    L.push(cur);cur=[items[i]];used=i+1;
+  }
+  if(cur.length)L.push(cur);
+  if(used<items.length){const last=L[L.length-1];let rest=items.length-used;while(last.length>1&&!fits([...last,`ほか${rest}レース`])){last.pop();rest++}last.push(`ほか${rest}レース`)}
+  return L;
+}
+// short：一覧用に、各格2レースまで
+function winsHtml(R,short){
+  const gs=winGroups(R.hist,R.wins);
+  if(!gs.length)return'<span class="note">重賞勝ちなし</span>';
+  return`<div class="wins">${gs.map(g=>{const it=short&&g.items.length>2?[...g.items.slice(0,2),`ほか${g.items.length-2}`]:g.items;return`<div class="wr"><span class="gb ${g.g}">${g.lab}</span><span>${it.map(esc).join('、')}</span></div>`}).join('')}</div>`;
 }
 
 /* ---------- 馬柱 ---------- */
@@ -1529,9 +1557,14 @@ function pastHtml(R){
 const PCOL={1:['#fde8eb','#d7263d'],2:['#e6eefc','#2b63c6'],3:['#e3f4ea','#1f8a57']};
 // 馬柱をPNGに描く（12戦で折り返し）
 function pastPNG(R){
-  const H=(R.hist||[]).slice().reverse(),per=12,CW=120,CH=310,PAD=24,HEAD=132,GAP=14;
+  const H=(R.hist||[]).slice().reverse(),per=12,CW=120,CH=310,PAD=24,GAP=14;
   const cols=Math.max(1,Math.min(per,H.length)),rows=Math.max(1,Math.ceil(H.length/per));
-  const W=PAD*2+CW*cols,HT=HEAD+rows*(CH+GAP)+PAD,sc=2;
+  const W=PAD*2+Math.max(CW*cols,480),sc=2;
+  // 見出しの勝ち鞍（格ごと）の行数から高さを決める
+  const F0='"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic","Meiryo",sans-serif',mx=document.createElement('canvas').getContext('2d');mx.font=`700 14px ${F0}`;
+  const WG=winGroups(R.hist,R.wins),BW=64,LH=22,WL=WG.map(g=>wrapItems(g.items,W-PAD*2-BW-8,t=>mx.measureText(t).width));
+  const tRow=(R.titles||[]).length?LH:0,wRows=Math.max(1,WL.reduce((a,l)=>a+l.length,0));
+  const HEAD=PAD+80+tRow+LH+wRows*LH+14,HT=HEAD+rows*(CH+GAP)+PAD;
   const cv=document.createElement('canvas');cv.width=W*sc;cv.height=HT*sc;
   const x=cv.getContext('2d');x.scale(sc,sc);
   const F='"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic","Meiryo",sans-serif';
@@ -1545,7 +1578,16 @@ function pastPNG(R){
   x.fillStyle='#333';
   x.fillText(fit(`${SEX[R.sex]}・${R.age}歳${R.why==='dead'?'・予後不良':'引退'}　${R.runs}戦${w1}勝（${w1}-${w2}-${w3}-${out}）　総賞金 ${yen(R.prize)}`,tw,15,'700'),PAD,PAD+58);
   x.fillText(fit(`適性：${aptTxt(R.apt)}　成長型：${TYPE[R.type]}（限界${R.limit}歳）${R.set?'　設定'+R.set:''}　最終総合：${R.tot}`,tw,14,'400'),PAD,PAD+80);
-  x.fillText(fit(`${(R.titles||[]).length?'【'+R.titles.join('・')+'】':''}主な勝ち鞍：${R.wins.length?R.wins.join('、'):'重賞勝ちなし'}`,tw,14,'400'),PAD,PAD+101);
+  let yb=PAD+80+LH;
+  if(tRow){x.fillStyle='#9a6b00';x.fillText(fit('【'+R.titles.join('・')+'】',tw,14,'900'),PAD,yb);yb+=LH}
+  x.fillStyle='#5b6660';x.font=`700 13px ${F}`;x.fillText(WG.length?'主な勝ち鞍':'主な勝ち鞍：重賞勝ちなし',PAD,yb);yb+=LH;
+  WG.forEach((g,gi)=>{
+    const gr=x.createLinearGradient(PAD,0,PAD+BW,0);gr.addColorStop(0,g.c[0]);gr.addColorStop(1,g.c[1]);
+    x.beginPath();x.roundRect(PAD,yb-15,BW,19,5);x.fillStyle=gr;x.fill();
+    x.font=`900 12px ${F}`;x.fillStyle=g.fg;x.textAlign='center';x.fillText(g.lab,PAD+BW/2,yb-1);x.textAlign='left';
+    x.font=`700 14px ${F}`;x.fillStyle='#13201a';
+    WL[gi].forEach(l=>{x.fillText(l.join('、'),PAD+BW+8,yb);yb+=LH});
+  });
   H.forEach((h,i)=>{
     const X=PAD+(i%per)*CW,Y=HEAD+Math.floor(i/per)*(CH+GAP),cx=X+CW/2;
     const pc=PCOL[h.pos];if(pc){x.fillStyle=pc[0];x.fillRect(X,Y,CW,CH)}
@@ -1664,9 +1706,7 @@ async function cardPNG(R){
   }
   // 主な勝ち鞍：格ごとに色つきのラベルで分ける（同じレースを何度も勝ったら「×2」）
   font(700,14);x.fillStyle='#5b6660';x.fillText('主な勝ち鞍',L,cy+14);cy+=24;
-  const GORD=[['INT','海外G1',['#0ea5e9','#7c3aed'],'#fff'],['G1','G1',['#f9d423','#e8a100'],'#3a2700'],['J1','JpnⅠ',['#ffb347','#e06c00'],'#2a1400'],['G2','G2',['#d7263d','#d7263d'],'#fff'],['G3','G3',['#2f9e6b','#2f9e6b'],'#fff']];
-  const wonR=(R.hist||[]).filter(h=>h.pos===1);
-  const groups=GORD.map(([g,lab,c,fg])=>{const m=new Map();wonR.filter(h=>(h.grade==='LG1'?'G1':h.grade)===g).forEach(h=>m.set(h.name,(m.get(h.name)||0)+1));return{lab,c,fg,items:[...m].map(([n,k])=>k>1?`${n}×${k}`:n)}}).filter(g=>g.items.length);
+  const groups=winGroups(R.hist,R.wins);
   const avail=PB-12-cy,RH=clamp(Math.floor(avail/Math.max(groups.length,1)),22,28),BW=76,NX=L+BW+10,NW=IW-BW-10;
   let rows=Math.max(1,Math.floor(avail/RH));
   if(!groups.length){font(700,17);x.fillStyle='#13201a';x.fillText('重賞勝ちなし',L,cy+18)}
@@ -1677,15 +1717,7 @@ async function cardPNG(R){
     font(900,15);x.fillStyle=g.fg;txt(g.lab,L+BW/2,cy+(RH-4)/2+5,'center');
     font(700,17);x.fillStyle='#13201a';
     // この格のレース名を折り返す（あとの格のために1行ずつは残す）
-    // レース名の途中では切らず、入りきらない分は「ほか○レース」にまとめる
-    const budget=Math.max(1,rows-(groups.length-gi-1)),fits=a=>x.measureText(a.join('、')).width<=NW,lines=[];let cur=[],used=0;
-    for(let i=0;i<g.items.length;i++){
-      if(fits([...cur,g.items[i]])||!cur.length){cur.push(g.items[i]);used=i+1;continue}
-      if(lines.length+1>=budget)break;
-      lines.push(cur);cur=[g.items[i]];used=i+1;
-    }
-    if(cur.length)lines.push(cur);
-    if(used<g.items.length){const last=lines[lines.length-1];let rest=g.items.length-used;while(last.length>1&&!fits([...last,`ほか${rest}レース`])){last.pop();rest++}last.push(`ほか${rest}レース`)}
+    const lines=wrapItems(g.items,NW,t=>x.measureText(t).width,Math.max(1,rows-(groups.length-gi-1)));
     lines.forEach((l,i)=>x.fillText(l.join('、'),NX,cy+(RH-4)/2+6+i*RH));
     cy+=lines.length*RH;rows-=lines.length;
   }
@@ -1721,7 +1753,7 @@ function viewStable(sort='prize'){
     <p class="lead">これまでに引退した${L.length}頭。馬名を押すと馬柱を見られます。</p>
     <div class="row seg"><span class="sub">並び替え</span>${Object.entries(SORTS).map(([k,[n]])=>`<button class="btn ghost ${k===sort?'on':''}" data-s="${k}">${n}</button>`).join('')}</div>
     ${L.length?`<div class="scroll"><table class="res stack"><thead><tr><th>馬名</th><th>性</th><th>戦績</th><th style="text-align:right">総賞金</th><th>主な勝ち鞍</th><th>適性</th><th>成長型・設定</th><th>引退</th></tr></thead><tbody>
-    ${L.map(h=>`<tr><td data-l="馬名"><button class="lnk" data-id="${h.id}">${esc(h.name)}</button><br><span class="note">「${esc(nickOf(h))}」</span></td><td data-l="性">${SEX[h.sex]}</td><td data-l="戦績">${h.runs}戦${h.rec[0]}勝</td><td data-l="総賞金" class="r">${yen(h.prize)}</td><td data-l="主な勝ち鞍">${(h.titles||[]).length?`<b>${esc(h.titles.join('・'))}</b><br>`:''}${h.wins.length?esc(h.wins.slice(0,2).join('、'))+(h.wins.length>2?` ほか${h.wins.length-2}`:''):'—'}</td><td data-l="適性">${h.apt?aptTxt(h.apt):'—'}</td><td data-l="成長型">${TYPE[h.type]}${h.set?`<br><span class="note">設定${h.set}</span>`:''}</td><td data-l="引退">${h.age}歳・${esc(h.date)}${h.why==='dead'?'<br><span class="note">予後不良</span>':''}</td></tr>`).join('')}</tbody></table></div>`
+    ${L.map(h=>`<tr><td data-l="馬名"><button class="lnk" data-id="${h.id}">${esc(h.name)}</button><br><span class="note">「${esc(nickOf(h))}」</span></td><td data-l="性">${SEX[h.sex]}</td><td data-l="戦績">${h.runs}戦${h.rec[0]}勝</td><td data-l="総賞金" class="r">${yen(h.prize)}</td><td data-l="主な勝ち鞍">${(h.titles||[]).length?`<b>${esc(h.titles.join('・'))}</b><br>`:''}${h.wins.length?winsHtml(h,true):'—'}</td><td data-l="適性">${h.apt?aptTxt(h.apt):'—'}</td><td data-l="成長型">${TYPE[h.type]}${h.set?`<br><span class="note">設定${h.set}</span>`:''}</td><td data-l="引退">${h.age}歳・${esc(h.date)}${h.why==='dead'?'<br><span class="note">予後不良</span>':''}</td></tr>`).join('')}</tbody></table></div>`
     :'<p class="lead">まだ引退した馬はいません。最初の1頭を育ててみましょう。</p>'}
     <div class="row"><button class="btn" id="bk" data-primary>戻る</button></div>`);
   document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>viewStable(b.dataset.s));
@@ -1735,7 +1767,7 @@ function viewHorse(id,sort){
     <p class="nick"><small>この馬の異名</small>「${esc(nickOf(R))}」</p>
     <div class="info"><div><span>総賞金</span><strong>${yen(R.prize)}</strong></div><div><span>通算成績</span><strong>${R.runs}戦${w1}勝</strong></div><div><span>着度数</span><strong>${w1}-${w2}-${w3}-${R.runs-w1-w2-w3}</strong></div><div><span>最終総合</span><strong>${R.tot}</strong></div><div><span>適性</span><strong>${R.apt?aptTxt(R.apt):'—'}</strong></div><div><span>成長型</span><strong>${TYPE[R.type]}（限界${R.limit}歳）</strong></div>${R.set?`<div><span>設定</span><strong>設定${R.set}</strong></div>`:''}<div><span>故障</span><strong>${R.inj}回</strong></div></div>
     ${(R.titles||[]).length?`<p class="lead">${R.titles.map(t=>`<span class="ttl">${esc(t)}</span>`).join('')}</p>`:''}
-    <p class="lead"><b>主な勝ち鞍：</b>${R.wins.length?R.wins.map(esc).join('、'):'重賞勝ちなし'}</p>
+    <div class="lead"><b>主な勝ち鞍</b>${winsHtml(R)}</div>
     ${R.why==='dead'&&R.retire?`<p class="note">${esc(R.retire)}。安らかに。</p>`:R.why==='inj'&&R.retire?`<p class="note">${esc(R.retire)}のため引退</p>`:R.why==='maiden'?'<p class="note">未勝利のまま引退（地方競馬へ移籍）</p>':''}
     <h3 class="sec">馬柱（全${R.hist.length}戦・左が最新）</h3>
     ${pastHtml(R)}
