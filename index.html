@@ -143,6 +143,7 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .sepanel{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:6px}
 .sepanel summary{cursor:pointer;font-weight:900;min-height:36px;display:flex;align-items:center}
 .sepanel .row{gap:8px;margin-top:8px}
+#xfer [hidden]{display:none}#xfer textarea{width:100%;font:12px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--soft);color:inherit;word-break:break-all}
 .sebtns button{min-height:40px;padding:6px 12px;font-size:14px}
 .sepanel input[type=range]{width:160px;vertical-align:middle}
 .facts dt.cwt{grid-column:1/-1;margin-top:4px}.facts dd.cwd{grid-column:1/-1;white-space:normal;text-align:left;line-height:1.6}
@@ -893,6 +894,74 @@ function renderCard(){
 const toTop=()=>{const st=$('#stage');if(st.getBoundingClientRect().top<0)st.scrollIntoView({block:'start'})};
 const stage=h=>{$('#stage').innerHTML=h;renderCard();toTop();$('#fxb').focus({preventScroll:true})};
 
+/* ---------- データの引き継ぎ（localStorageの slot-umanushi-* をまとめて書き出し・読み込み） ---------- */
+const XPRE='slot-umanushi';
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode(...u.subarray(i,i+0x8000));return btoa(s)};
+const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+const pipe=async(u,st)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(st)).arrayBuffer());
+function xferData(){
+  const data={};
+  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(XPRE))data[k]=localStorage.getItem(k)}
+  return{app:XPRE,v:1,at:new Date().toISOString(),data};
+}
+async function xferCode(json){
+  const u=new TextEncoder().encode(json);
+  if(typeof CompressionStream==='function'){try{return'SU1:'+b64(await pipe(u,new CompressionStream('gzip')))}catch(e){}}
+  return'SU0:'+b64(u);
+}
+async function xferParse(t){
+  t=t.trim();let json=t;
+  if(t.startsWith('SU1:'))json=new TextDecoder().decode(await pipe(unb64(t.slice(4).replace(/\s/g,'')),new DecompressionStream('gzip')));
+  else if(t.startsWith('SU0:'))json=new TextDecoder().decode(unb64(t.slice(4).replace(/\s/g,'')));
+  const o=JSON.parse(json);
+  if(!o||o.app!==XPRE||!o.data||typeof o.data!=='object')throw new Error('bad');
+  const out={};
+  for(const [k,v] of Object.entries(o.data)){if(!k.startsWith(XPRE)||typeof v!=='string')continue;JSON.parse(v);out[k]=v}
+  if(!Object.keys(out).length)throw new Error('empty');
+  return out;
+}
+function xferInit(){
+  const m=t=>{$('#xm').textContent=t};
+  let ok=true;try{localStorage.getItem(XPRE)}catch(e){ok=false}
+  if(!ok){m('この画面ではブラウザに保存できないため、引き継ぎは使えません。');$('#xfer').querySelectorAll('button').forEach(b=>b.disabled=true);return}
+  const count=d=>{let n=0;try{n=JSON.parse(d[SKEY]||'[]').length}catch(e){}return n};
+  $('#exf').onclick=async()=>{
+    const o=xferData(),json=JSON.stringify(o),d=new Date(),fn=`スロット馬主_引き継ぎ_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.json`;
+    const dl=await getDL();
+    if(!dl){const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);m(`書き出しました（過去の馬${count(o.data)}頭）。`);return}
+    try{await dl.save({filename:fn,data:new TextEncoder().encode(json)});m(`書き出しました（過去の馬${count(o.data)}頭）。`)}
+    catch(e){m(e&&e.code==='declined'?'書き出しをキャンセルしました。':'この画面ではファイルにできませんでした。「引き継ぎコードをコピー」を使ってください。')}
+  };
+  $('#exc').onclick=async()=>{
+    const o=xferData(),code=await xferCode(JSON.stringify(o));
+    $('#ext').value=code;$('#exbox').hidden=false;
+    try{await navigator.clipboard.writeText(code);m(`引き継ぎコードをコピーしました（過去の馬${count(o.data)}頭・${code.length}文字）。新しい画面の「コードを貼り付けて読み込む」に貼り付けてください。`)}
+    catch(e){$('#ext').focus();$('#ext').select();m('自動でコピーできませんでした。下の欄のコードをすべて選んでコピーしてください。')}
+  };
+  let pending=null;
+  const apply=d=>{
+    const have=loadStable().length+Object.keys(loadAch()).length+(load()?1:0);
+    const sig=JSON.stringify(d);
+    if(have&&pending!==sig){pending=sig;m(`今のこの画面の記録（過去の馬${loadStable().length}頭など）を、読み込む記録（過去の馬${count(d)}頭）で置き換えます。よければ、もう一度読み込みボタンを押してください。`);return false}
+    const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(XPRE))ks.push(k)}
+    ks.forEach(k=>localStorage.removeItem(k));
+    for(const [k,v] of Object.entries(d))localStorage.setItem(k,v);
+    m('読み込みました。画面を読み込み直します…');setTimeout(()=>location.reload(),600);return true;
+  };
+  $('#imf').onclick=()=>$('#imfile').click();
+  $('#imfile').onchange=async e=>{
+    const f=e.target.files[0];if(!f)return;
+    try{const d=await xferParse(await f.text());if(!apply(d))$('#imf').textContent='もう一度押して置き換える'}
+    catch(err){m('このファイルは読み込めませんでした。「ファイルに書き出す」で作ったファイルを選んでください。')}
+    e.target.value='';
+  };
+  $('#imc').onclick=()=>{$('#imbox').hidden=false;$('#imt').focus()};
+  $('#imgo').onclick=async()=>{
+    try{const d=await xferParse($('#imt').value);if(!apply(d))$('#imgo').textContent='もう一度押して置き換える'}
+    catch(err){m('コードを読み込めませんでした。「SU1:」から最後まで、すべて貼り付けてください。')}
+  };
+}
+
 /* ---------- タイトル ---------- */
 const YT_URL='https://www.youtube.com/channel/UCSQg9DoiAdKOVOVwi5SFzGA';
 function title(){
@@ -935,7 +1004,16 @@ function title(){
       <div class="row"><label class="chk"><input type="checkbox" id="seon" ${SE.on?'checked':''}> 効果音を鳴らす</label><label>音量 <input type="range" id="sevol" min="0" max="1" step="0.05" value="${SE.vol}"></label></div>
       <div class="row sebtns">${SE_LIST.map(([k,n])=>`<button class="btn ghost" data-se="${k}">${n}</button>`).join('')}</div>
       <p class="note">音はすべてブラウザで合成しています。期待度の高い音ほど、良い結果のときにしか鳴りません。</p></details>
+    <details class="sepanel" id="xfer"><summary>データの引き継ぎ（別のURL・別の端末へ）</summary>
+      <p class="note">過去の馬・馬主の実績・育成中の馬・冠名・サウンド設定を、まとめて書き出せます。ゲームのURLが変わったときや機種変更のときは、元の画面で書き出して、新しい画面で読み込んでください。</p>
+      <div class="row"><button class="btn ghost" id="exf">ファイルに書き出す</button><button class="btn ghost" id="exc">引き継ぎコードをコピー</button></div>
+      <div class="row"><button class="btn ghost" id="imf">ファイルから読み込む</button><input type="file" id="imfile" accept=".json,application/json,text/plain" hidden><button class="btn ghost" id="imc">コードを貼り付けて読み込む</button></div>
+      <div class="row" id="imbox" hidden><textarea id="imt" rows="3" placeholder="引き継ぎコードをここに貼り付け"></textarea><button class="btn" id="imgo">このコードを読み込む</button></div>
+      <div class="row" id="exbox" hidden><textarea id="ext" rows="3" readonly></textarea></div>
+      <p class="note" id="xm" aria-live="polite"></p>
+      <p class="note">読み込むと、この画面の今の記録は読み込んだ記録に置き換わります。</p></details>
     <p class="note">進行と過去の馬は、このブラウザに自動保存されます。</p>`);
+  xferInit();
   $('#stb').onclick=()=>viewStable();
   $('#acb').onclick=()=>viewAch();
   $('#rlb').onclick=()=>{const u=$('#rules'),open=u.hidden;u.hidden=!open;$('#rlb').setAttribute('aria-expanded',open);$('#rlb').textContent=open?'説明を閉じる':'ゲームの説明を見る'};
