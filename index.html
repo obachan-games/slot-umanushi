@@ -1491,12 +1491,13 @@ function finish(why){
     ${(G.achs||[]).length?`<p class="lead"><b>この馬で獲得した実績：</b><br>${achUp((G.achs||[]).filter(id=>ACH_BY[id]).map(id=>ACH_BY[id][2]))}</p>`:''}
     <h3 class="sec">馬柱（全${(G.hist||[]).length}戦・左が最新）</h3>
     ${pastHtml(G)}
-    <div class="row"><button class="btn ghost" id="mk">馬柱を画像にする</button><button class="btn ghost" id="stb">過去の馬一覧</button><button class="btn ghost" id="acb">馬主の実績</button></div>
+    <div class="row"><button class="btn" id="cdb">結果カード（SNS用）</button><button class="btn ghost" id="mk">馬柱を画像にする</button><button class="btn ghost" id="stb">過去の馬一覧</button><button class="btn ghost" id="acb">馬主の実績</button></div>
     <div id="img"></div>
     ${stored?'<p class="note">この馬は「過去の馬一覧」に保存されました。</p>':'<p class="note">保存容量がいっぱいのため、一覧に保存できませんでした。</p>'}
     <div class="row"><button class="btn" id="again" data-primary>新しい馬を生産する</button></div>`);
   const R=record(why);
   $('#mk').onclick=()=>showImg(R);
+  $('#cdb').onclick=()=>showCard(R);
   $('#stb').onclick=()=>viewStable();
   $('#acb').onclick=()=>viewAch(()=>finish(G.why||'choice'));
   $('#again').onclick=()=>{G=null;try{localStorage.removeItem(KEY)}catch(e){}title()};
@@ -1571,16 +1572,115 @@ function pastPNG(R){
 function showImg(R){
   let url='';
   try{url=pastPNG(R)}catch(e){$('#img').innerHTML='<p class="note">画像を作れませんでした。</p>';return}
-  const fn=`${R.name}_馬柱.png`;
-  $('#img').innerHTML=`<p class="note">画像をタップすると大きく表示します。</p><img class="pimg" alt="${esc(R.name)}の馬柱" src="${url}">
+  showPic(url,`${R.name}_馬柱.png`,`${R.name}の馬柱`,'画像をタップすると大きく表示します。');
+}
+// SNS用の結果カード
+async function showCard(R){
+  $('#img').innerHTML='<p class="note">結果カードを作っています…</p>';
+  let url='';
+  try{url=await cardPNG(R)}catch(e){$('#img').innerHTML='<p class="note">画像を作れませんでした。</p>';return}
+  showPic(url,`${R.name}_結果カード.png`,`${R.name}の結果カード`,'X（旧Twitter）などのSNSにそのまま載せられる横長の画像です。タップすると大きく表示します。');
+}
+function showPic(url,fn,alt,note){
+  $('#img').innerHTML=`<p class="note">${esc(note)}</p><img class="pimg" alt="${esc(alt)}" src="${url}">
     <div class="row"><button class="btn" id="dl">画像を保存</button><span class="note" id="dlm">保存できないときは、画像を右クリック（スマホは長押し）して保存してください。</span></div>`;
-  $('#img .pimg').onclick=()=>zoomImg(url,R.name);
+  $('#img .pimg').onclick=()=>zoomImg(url,alt);
   $('#dl').onclick=async()=>{
     const dl=await getDL();
     if(!dl){const a=document.createElement('a');a.href=url;a.download=fn;document.body.appendChild(a);a.click();a.remove();return}
     try{await dl.save({filename:fn,data:dataToBytes(url)});$('#dlm').textContent='保存しました。'}
     catch(e){$('#dlm').textContent=e&&e.code==='declined'?'保存をキャンセルしました。':'この画面では保存できませんでした。画像を右クリック（スマホは長押し）して保存してください。'}
   };
+}
+/* ---------- SNS用の結果カード（1200×675・X向けの16:9。2倍の解像度で描く） ---------- */
+const SILK_PATH='M30 20 L50 10 Q60 19 70 10 L90 20 L112 44 L98 58 L88 48 L88 92 L32 92 L32 48 L22 58 L8 44Z';
+function drawSilk(x,c,X,Y,s){
+  const [a,b,p]=c||[SILK[0],SILK[2],1],sh=new Path2D(SILK_PATH);
+  x.save();x.translate(X,Y);x.scale(s,s);
+  x.save();x.clip(sh);x.fillStyle=a;x.fillRect(0,0,120,100);x.fillStyle=b;
+  if(p===0)x.fillRect(54,10,12,82);
+  else if(p===1){x.fill(new Path2D('M32 46 L88 92 L74 92 L32 58Z'));x.fill(new Path2D('M50 12 L88 46 L88 58 L44 18Z'))}
+  else{x.fillRect(32,40,56,10);x.fillRect(32,64,56,10)}
+  x.restore();x.strokeStyle='rgba(0,0,0,.45)';x.lineWidth=3;x.stroke(sh);x.restore();
+}
+const GRC={S:['#f9d423','#3a2700'],A:['#d7263d','#fff'],B:['#ef6c1a','#fff'],C:['#d9a400','#fff'],D:['#2f9e6b','#fff'],E:['#1f8a9c','#fff'],F:['#3b6fd1','#fff'],G:['#8a958f','#fff']};
+const SITE='1kou2you-lab.github.io/slot-umanushi';
+async function cardPNG(R){
+  try{await Promise.race([Promise.all(['400 40px "Dela Gothic One"','900 20px "Zen Kaku Gothic New"','700 20px "Zen Kaku Gothic New"','400 20px "Zen Kaku Gothic New"'].map(f=>document.fonts.load(f))),pause(2500)])}catch(e){}
+  const W=1200,H=675,sc=2,cv=document.createElement('canvas');cv.width=W*sc;cv.height=H*sc;
+  const x=cv.getContext('2d');x.scale(sc,sc);
+  const DG='"Dela Gothic One","Zen Kaku Gothic New","Hiragino Sans",sans-serif',ZK='"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic","Meiryo",sans-serif';
+  const font=(w,sz,f=ZK)=>{x.font=`${w} ${sz}px ${f}`};
+  const fit=(t,w,sz,wt,f=ZK)=>{font(wt,sz,f);while(sz>10&&x.measureText(t).width>w){sz--;font(wt,sz,f)}};
+  const box=(X,Y,w,h,r,fill)=>{x.beginPath();x.roundRect(X,Y,w,h,r);x.fillStyle=fill;x.fill()};
+  const txt=(t,X,Y,al='left')=>{x.textAlign=al;x.fillText(t,X,Y);x.textAlign='left'};
+  const dead=R.why==='dead',[w1,w2,w3]=R.rec,out=R.runs-w1-w2-w3;
+  const GOLD=dead?'#cfd6db':'#f2b705',GOLD2=dead?'#e3e8eb':'#ffd84d';
+  // 背景：芝の深緑と縞、金の枠
+  const bg=x.createLinearGradient(0,0,0,H);bg.addColorStop(0,dead?'#323a3f':'#11573e');bg.addColorStop(1,dead?'#1b2024':'#06261a');
+  x.fillStyle=bg;x.fillRect(0,0,W,H);
+  x.fillStyle='rgba(255,255,255,.035)';for(let i=0;i<W;i+=90)x.fillRect(i,0,45,H);
+  x.strokeStyle=GOLD;x.lineWidth=8;x.strokeRect(4,4,W-8,H-8);
+  // ヘッダー：ゲーム名と日付
+  font(400,26,DG);x.fillStyle='#fff';x.fillText('スロット',44,58);const lw=x.measureText('スロット').width;x.fillStyle=GOLD;x.fillText('馬主',44+lw,58);
+  font(700,17);x.fillStyle='rgba(255,255,255,.75)';txt(`${R.date||''}　${dead?'予後不良':'引退'}`,W-44,56,'right');
+  // 左：勝負服・馬名・異名
+  drawSilk(x,R.silk,38,86,1.15);
+  const nx=190,nw=560-nx;
+  fit(R.name,nw,48,400,DG);x.fillStyle='#fff';x.fillText(R.name,nx,138);
+  font(700,19);x.fillStyle='rgba(255,255,255,.85)';x.fillText(`${SEX[R.sex]}馬・${R.age}歳${dead?'・予後不良':'で引退'}`,nx,170);
+  const nk=`「${nickOf(R)}」`;fit(nk,nw,28,900);x.fillStyle=GOLD2;x.fillText(nk,nx,210);
+  // 5つの能力
+  let y=246;
+  for(const [k,n] of STATS){
+    const v=R.st[k],g=grade(v);
+    font(700,19);x.fillStyle='#fff';x.fillText(n,46,y+20);
+    box(136,y+6,320,16,8,'rgba(255,255,255,.16)');box(136,y+6,Math.max(16,320*v/100),16,8,GRC[g][0]);
+    font(400,22,DG);x.fillStyle='#fff';txt(String(v),514,y+23,'right');
+    box(526,y-1,34,30,7,GRC[g][0]);font(400,18,DG);x.fillStyle=GRC[g][1];txt(g,543,y+21,'center');
+    y+=44;
+  }
+  x.fillStyle='rgba(255,255,255,.25)';x.fillRect(46,y+2,514,2);
+  font(700,21);x.fillStyle='rgba(255,255,255,.9)';x.fillText('最終総合',46,y+48);
+  font(400,54,DG);x.fillStyle=GOLD2;txt(String(R.tot),560,y+56,'right');
+  // 右：成績のパネル
+  const P=610,PW=550,PT=84,PB=612;
+  box(P,PT,PW,PB-PT,18,'#fbfaf6');
+  const L=P+26,IW=PW-52;
+  font(700,16);x.fillStyle='#5b6660';x.fillText('総獲得賞金',L,PT+38);
+  fit(yen(R.prize),IW,56,400,DG);x.fillStyle=dead?'#4a5560':'#c81d34';x.fillText(yen(R.prize),L,PT+98);
+  const cell=(X,Y,w,lab,val)=>{box(X,Y,w,58,10,'#edf3ef');font(700,13);x.fillStyle='#5b6660';x.fillText(lab,X+12,Y+20);fit(val,w-24,22,900);x.fillStyle='#13201a';x.fillText(val,X+12,Y+47)};
+  const cw=(IW-12)/2;let cy=PT+118;
+  cell(L,cy,cw,'通算成績',`${R.runs}戦${w1}勝`);cell(L+cw+12,cy,cw,'着度数',`${w1}-${w2}-${w3}-${out}`);cy+=68;
+  cell(L,cy,cw,'成長型',`${TYPE[R.type]}（限界${R.limit}歳）`);cell(L+cw+12,cy,cw,'設定',R.set?`設定${R.set}`:'—');cy+=68;
+  cell(L,cy,IW,'適性',R.apt?aptTxt(R.apt):'—');cy+=74;
+  // 称号
+  const ts=R.titles||[];let tx=L;
+  if(ts.length){
+    font(900,16);
+    for(const t of ts){const w=x.measureText(t).width+24;if(tx+w>L+IW){if(tx===L)break;tx=L;cy+=36}
+      const gr=x.createLinearGradient(tx,0,tx+w,0);gr.addColorStop(0,'#b07800');gr.addColorStop(1,'#f2b705');
+      x.beginPath();x.roundRect(tx,cy,w,28,8);x.fillStyle=gr;x.fill();x.fillStyle='#1b1300';x.fillText(t,tx+12,cy+20);tx+=w+8}
+    cy+=40;
+  }
+  // 主な勝ち鞍（入りきらない分は「ほか○勝」）
+  font(700,14);x.fillStyle='#5b6660';x.fillText('主な勝ち鞍',L,cy+14);cy+=22;
+  font(700,17);x.fillStyle='#13201a';
+  const ws=R.wins||[],maxL=Math.max(1,Math.floor((PB-14-cy)/26)),lines=[];let cur='',used=0;
+  if(!ws.length)lines.push('重賞勝ちなし');
+  for(let i=0;i<ws.length;i++){
+    const add=(cur?'、':'')+ws[i];
+    if(x.measureText(cur+add).width<=IW){cur+=add;used=i+1;continue}
+    if(lines.length+1>=maxL)break;
+    lines.push(cur);cur=ws[i];used=i+1;
+  }
+  if(cur)lines.push(cur);
+  if(used<ws.length){let last=lines.pop()||'';const more=`　ほか${ws.length-used}勝`;while(last&&x.measureText(last+more).width>IW)last=last.slice(0,-1);lines.push(last+more)}
+  lines.slice(0,maxL).forEach((l,i)=>x.fillText(l,L,cy+18+i*26));
+  // フッター
+  font(700,15);x.fillStyle='rgba(255,255,255,.7)';x.fillText(`#スロット馬主　${SITE}`,44,H-30);
+  font(700,15);txt(`G1 ${(R.hist||[]).filter(h=>h.pos===1&&isTop(h.grade)).length}勝・重賞 ${(R.hist||[]).filter(h=>h.pos===1&&GRADED.includes(h.grade)).length}勝`,W-44,H-30,'right');
+  return cv.toDataURL('image/png');
 }
 // 馬柱の画像を画面いっぱいに表示（原寸＝文字が読める大きさ ⇔ 全体）。画像をタップで切り替え
 function zoomImg(url,name){
@@ -1627,10 +1727,11 @@ function viewHorse(id,sort){
     ${R.why==='dead'&&R.retire?`<p class="note">${esc(R.retire)}。安らかに。</p>`:R.why==='inj'&&R.retire?`<p class="note">${esc(R.retire)}のため引退</p>`:R.why==='maiden'?'<p class="note">未勝利のまま引退（地方競馬へ移籍）</p>':''}
     <h3 class="sec">馬柱（全${R.hist.length}戦・左が最新）</h3>
     ${pastHtml(R)}
-    <div class="row"><button class="btn ghost" id="mk">馬柱を画像にする</button><button class="btn ghost" id="del">一覧から削除</button></div>
+    <div class="row"><button class="btn" id="cdb">結果カード（SNS用）</button><button class="btn ghost" id="mk">馬柱を画像にする</button><button class="btn ghost" id="del">一覧から削除</button></div>
     <div id="img"></div>
     <div class="row"><button class="btn" id="bk" data-primary>一覧に戻る</button></div>`);
   $('#mk').onclick=()=>showImg(R);
+  $('#cdb').onclick=()=>showCard(R);
   $('#bk').onclick=()=>viewStable(sort);
   let armed=false;
   $('#del').onclick=()=>{
