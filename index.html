@@ -1491,7 +1491,7 @@ function finish(why){
     ${(G.achs||[]).length?`<p class="lead"><b>この馬で獲得した実績：</b><br>${achUp((G.achs||[]).filter(id=>ACH_BY[id]).map(id=>ACH_BY[id][2]))}</p>`:''}
     <h3 class="sec">馬柱（全${(G.hist||[]).length}戦・左が最新）</h3>
     ${pastHtml(G)}
-    <div class="row"><button class="btn" id="cdb">結果カード（SNS用）</button><button class="btn ghost" id="mk">馬柱を画像にする</button><button class="btn ghost" id="stb">過去の馬一覧</button><button class="btn ghost" id="acb">馬主の実績</button></div>
+    <div class="row"><button class="btn" id="cdb">Xで共有</button><button class="btn ghost" id="mk">馬柱を画像にする</button><button class="btn ghost" id="stb">過去の馬一覧</button><button class="btn ghost" id="acb">馬主の実績</button></div>
     <div id="img"></div>
     ${stored?'<p class="note">この馬は「過去の馬一覧」に保存されました。</p>':'<p class="note">保存容量がいっぱいのため、一覧に保存できませんでした。</p>'}
     <div class="row"><button class="btn" id="again" data-primary>新しい馬を生産する</button></div>`);
@@ -1579,7 +1579,7 @@ async function showCard(R){
   $('#img').innerHTML='<p class="note">結果カードを作っています…</p>';
   let url='';
   try{url=await cardPNG(R)}catch(e){$('#img').innerHTML='<p class="note">画像を作れませんでした。</p>';return}
-  showPic(url,`${R.name}_結果カード.png`,`${R.name}の結果カード`,'X（旧Twitter）などのSNSにそのまま載せられる横長の画像です。タップすると大きく表示します。');
+  showPic(url,`${R.name}_結果カード.png`,`${R.name}の結果カード`,'Xで共有するための結果カードです。「画像を保存」してから、Xの投稿に画像を添付してください。タップすると大きく表示します。');
 }
 function showPic(url,fn,alt,note){
   $('#img').innerHTML=`<p class="note">${esc(note)}</p><img class="pimg" alt="${esc(alt)}" src="${url}">
@@ -1604,7 +1604,6 @@ function drawSilk(x,c,X,Y,s){
   x.restore();x.strokeStyle='rgba(0,0,0,.45)';x.lineWidth=3;x.stroke(sh);x.restore();
 }
 const GRC={S:['#f9d423','#3a2700'],A:['#d7263d','#fff'],B:['#ef6c1a','#fff'],C:['#d9a400','#fff'],D:['#2f9e6b','#fff'],E:['#1f8a9c','#fff'],F:['#3b6fd1','#fff'],G:['#8a958f','#fff']};
-const SITE='1kou2you-lab.github.io/slot-umanushi';
 async function cardPNG(R){
   try{await Promise.race([Promise.all(['400 40px "Dela Gothic One"','900 20px "Zen Kaku Gothic New"','700 20px "Zen Kaku Gothic New"','400 20px "Zen Kaku Gothic New"'].map(f=>document.fonts.load(f))),pause(2500)])}catch(e){}
   const W=1200,H=675,sc=2,cv=document.createElement('canvas');cv.width=W*sc;cv.height=H*sc;
@@ -1663,22 +1662,35 @@ async function cardPNG(R){
       x.beginPath();x.roundRect(tx,cy,w,28,8);x.fillStyle=gr;x.fill();x.fillStyle='#1b1300';x.fillText(t,tx+12,cy+20);tx+=w+8}
     cy+=40;
   }
-  // 主な勝ち鞍（入りきらない分は「ほか○勝」）
-  font(700,14);x.fillStyle='#5b6660';x.fillText('主な勝ち鞍',L,cy+14);cy+=22;
-  font(700,17);x.fillStyle='#13201a';
-  const ws=R.wins||[],maxL=Math.max(1,Math.floor((PB-14-cy)/26)),lines=[];let cur='',used=0;
-  if(!ws.length)lines.push('重賞勝ちなし');
-  for(let i=0;i<ws.length;i++){
-    const add=(cur?'、':'')+ws[i];
-    if(x.measureText(cur+add).width<=IW){cur+=add;used=i+1;continue}
-    if(lines.length+1>=maxL)break;
-    lines.push(cur);cur=ws[i];used=i+1;
+  // 主な勝ち鞍：格ごとに色つきのラベルで分ける（同じレースを何度も勝ったら「×2」）
+  font(700,14);x.fillStyle='#5b6660';x.fillText('主な勝ち鞍',L,cy+14);cy+=24;
+  const GORD=[['INT','海外G1',['#0ea5e9','#7c3aed'],'#fff'],['G1','G1',['#f9d423','#e8a100'],'#3a2700'],['J1','JpnⅠ',['#ffb347','#e06c00'],'#2a1400'],['G2','G2',['#d7263d','#d7263d'],'#fff'],['G3','G3',['#2f9e6b','#2f9e6b'],'#fff']];
+  const wonR=(R.hist||[]).filter(h=>h.pos===1);
+  const groups=GORD.map(([g,lab,c,fg])=>{const m=new Map();wonR.filter(h=>(h.grade==='LG1'?'G1':h.grade)===g).forEach(h=>m.set(h.name,(m.get(h.name)||0)+1));return{lab,c,fg,items:[...m].map(([n,k])=>k>1?`${n}×${k}`:n)}}).filter(g=>g.items.length);
+  const avail=PB-12-cy,RH=clamp(Math.floor(avail/Math.max(groups.length,1)),22,28),BW=76,NX=L+BW+10,NW=IW-BW-10;
+  let rows=Math.max(1,Math.floor(avail/RH));
+  if(!groups.length){font(700,17);x.fillStyle='#13201a';x.fillText('重賞勝ちなし',L,cy+18)}
+  for(const [gi,g] of groups.entries()){
+    if(rows<=0)break;
+    const gr=x.createLinearGradient(L,0,L+BW,0);gr.addColorStop(0,g.c[0]);gr.addColorStop(1,g.c[1]);
+    x.beginPath();x.roundRect(L,cy,BW,RH-4,6);x.fillStyle=gr;x.fill();
+    font(900,15);x.fillStyle=g.fg;txt(g.lab,L+BW/2,cy+(RH-4)/2+5,'center');
+    font(700,17);x.fillStyle='#13201a';
+    // この格のレース名を折り返す（あとの格のために1行ずつは残す）
+    // レース名の途中では切らず、入りきらない分は「ほか○レース」にまとめる
+    const budget=Math.max(1,rows-(groups.length-gi-1)),fits=a=>x.measureText(a.join('、')).width<=NW,lines=[];let cur=[],used=0;
+    for(let i=0;i<g.items.length;i++){
+      if(fits([...cur,g.items[i]])||!cur.length){cur.push(g.items[i]);used=i+1;continue}
+      if(lines.length+1>=budget)break;
+      lines.push(cur);cur=[g.items[i]];used=i+1;
+    }
+    if(cur.length)lines.push(cur);
+    if(used<g.items.length){const last=lines[lines.length-1];let rest=g.items.length-used;while(last.length>1&&!fits([...last,`ほか${rest}レース`])){last.pop();rest++}last.push(`ほか${rest}レース`)}
+    lines.forEach((l,i)=>x.fillText(l.join('、'),NX,cy+(RH-4)/2+6+i*RH));
+    cy+=lines.length*RH;rows-=lines.length;
   }
-  if(cur)lines.push(cur);
-  if(used<ws.length){let last=lines.pop()||'';const more=`　ほか${ws.length-used}勝`;while(last&&x.measureText(last+more).width>IW)last=last.slice(0,-1);lines.push(last+more)}
-  lines.slice(0,maxL).forEach((l,i)=>x.fillText(l,L,cy+18+i*26));
   // フッター
-  font(700,15);x.fillStyle='rgba(255,255,255,.7)';x.fillText(`#スロット馬主　${SITE}`,44,H-30);
+  font(700,15);x.fillStyle='rgba(255,255,255,.7)';x.fillText('#スロット馬主　制作：お馬ちゃん',44,H-30);
   font(700,15);txt(`G1 ${(R.hist||[]).filter(h=>h.pos===1&&isTop(h.grade)).length}勝・重賞 ${(R.hist||[]).filter(h=>h.pos===1&&GRADED.includes(h.grade)).length}勝`,W-44,H-30,'right');
   return cv.toDataURL('image/png');
 }
@@ -1727,7 +1739,7 @@ function viewHorse(id,sort){
     ${R.why==='dead'&&R.retire?`<p class="note">${esc(R.retire)}。安らかに。</p>`:R.why==='inj'&&R.retire?`<p class="note">${esc(R.retire)}のため引退</p>`:R.why==='maiden'?'<p class="note">未勝利のまま引退（地方競馬へ移籍）</p>':''}
     <h3 class="sec">馬柱（全${R.hist.length}戦・左が最新）</h3>
     ${pastHtml(R)}
-    <div class="row"><button class="btn" id="cdb">結果カード（SNS用）</button><button class="btn ghost" id="mk">馬柱を画像にする</button><button class="btn ghost" id="del">一覧から削除</button></div>
+    <div class="row"><button class="btn" id="cdb">Xで共有</button><button class="btn ghost" id="mk">馬柱を画像にする</button><button class="btn ghost" id="del">一覧から削除</button></div>
     <div id="img"></div>
     <div class="row"><button class="btn" id="bk" data-primary>一覧に戻る</button></div>`);
   $('#mk').onclick=()=>showImg(R);
