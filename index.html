@@ -978,7 +978,7 @@ function title(){
       <li>半期ごとに調教（スロット）。1回で5つの能力すべてが+0〜+20伸びます。成長の限界を過ぎるとマイナスが出始めます。</li>
       <li>成長型(早熟・通常・晩成)は引退するまで秘密。伸び方から見抜きましょう。</li>
       <li>パチスロと同じく、馬ごとに「設定1〜6」が秘密で決まっています。設定が高いほどスロットで大きな数値（当たり）が出やすく、勝利ボーナスも伸びやすくなります。設定6はめったにありません。当たり回数から推測してみましょう。引退すると判明します。</li>
-      <li>2歳から3か月ごとにレース。条件戦は自動出走ですが、2〜3歳は世代の重賞にも挑戦できます（賞金順＋抽選で除外あり、トライアル上位でクラシックの優先出走権）。</li>
+      <li>2歳から3か月ごとにレース。条件戦は自動出走ですが、2〜3歳は世代の重賞にも挑戦できます（賞金順＋抽選で除外あり、トライアル上位でクラシックの優先出走権。3歳の7〜9月は、牡馬なら神戸新聞杯かセントライト記念、牝馬ならローズSか紫苑Sが必ず候補に出ます）。</li>
       <li>3勝クラスか重賞を勝つとオープン入りし、次走を3つから選べます（オープン特別かリステッド（L）が必ず1つ入ります）。リステッドはオープン特別と重賞の間の格です。G1を勝つと海外G1も加わります。</li>
       <li>馬ごとに得意な距離（短距離〜長距離）と馬場（芝・ダート）があります。最初は分からず、走るたびの厩舎コメントで見えてきます。合わない条件では走りが大きく落ちます。次走の候補には適性に合うレースが必ず1つ入り、馬場の適性が分かると合う馬場のレースだけに出ます。</li>
       <li>牝馬は牝馬限定戦にも出走し、混合戦では斤量2kg減で少し有利。</li>
@@ -1240,6 +1240,13 @@ function fallbackOP(){
   const c=G.age===2?'A2':G.age===3?'A3':G.q<=1?'U4':'U3';
   return mkRace([G.age<=3?`${G.age}歳オープン`:'オープン特別',G.q,'OP',G.age<=3?2000:2400,c]);
 }
+// 3歳7〜9月のトライアル（牡馬は菊花賞、牝馬は秋華賞へ）。走れる馬場のものから1つ
+function trialRace(ex=[]){
+  if(G.age!==3||G.q!==2)return null;
+  const p=(G.sex==='F'?['ローズS','紫苑S']:['神戸新聞杯','セントライト記念']).filter(n=>!ex.includes(n)&&surfOK(COURSE[n][0]));
+  return p.length?mkRace(RBY[pick(p)]):null;
+}
+const isMyTrial=o=>o.trial&&o.trial[0][0]===(G.sex==='F'?'秋華賞':'菊花賞');
 // 出走できる確率（収得賞金順＋抽選のモデル）。インデックス=クラス(0未勝利〜3:3勝,4オープン)
 const ENTRY={J1:[0,.02,.15,.35,.6],LG1:[0,.02,.15,.35,.6],classic:[0,.4,.8,1,1],G1:[.03,.35,.75,.9,1],G2:[.15,.55,.85,.95,1],G3:[.25,.7,.9,.95,1],L:[.28,.75,.92,.97,1],OP:[.3,.8,.95,1,1]};
 // G1（JpnⅠ・海外G1を含む）を勝ったことがある馬
@@ -1284,7 +1291,7 @@ function viewAuto(){
     const up=G.cls===0&&G.age===3&&G.q===3,c=CLASSES[up?1:G.cls],fem=G.sex==='F'&&Math.random()<.3,off=fem?8:0;
     G.opts=[{name:up?`3歳以上1勝クラス${fem?'（牝馬限定）':''}・格上挑戦`:`${G.age}歳${c.n}${fem?'（牝馬限定）':''}`,grade:c.g,prize:c.prize,mean:c.mean-off,aim:c.aim-off,field:c.field,fem,cond:'cls',up,...trainerCourse()}];
     const so=G.age<=3?seriesOpts():[],ex=so.flatMap(o=>o.series.legs);
-    if(G.age<=3)['G3','G2','G1','J1'].forEach(g=>{const r=pickRace(g,true,ex);if(r)G.opts.push(r)});
+    if(G.age<=3)['G3','G2','G1','J1'].forEach(g=>{const r=(g==='G2'&&trialRace(ex))||pickRace(g,true,ex);if(r)G.opts.push(r)});
     G.opts.push(...so);
     if(!G.opts.some(fits))Object.assign(G.opts[0],fitCourse());
     save();
@@ -1310,6 +1317,13 @@ function viewChoice(){
       const can=G.opts.map((o,i)=>[i,poolFor(o.grade).filter(x=>rawFits(x)&&x[0]!==o.name&&!ex.includes(x[0]))]).filter(([,c])=>c.length);
       if(can.length){const [i,c]=pick(can);G.opts[i]=mkRace(pick(c))}
       else G.opts[0]={...(G.opts[0].grade==='OP'?G.opts[0]:fallbackOP()),...fitCourse()};
+      G.opts.sort(byGrade);
+    }
+    // 3歳7〜9月はトライアルを必ず入れる（G2の枠と入れ替え。適性に合う唯一のレースは残す。G2がなければ追加）
+    const tr=!G.opts.some(isMyTrial)&&trialRace(ex);
+    if(tr){
+      const i=G.opts.findIndex(o=>o.grade==='G2'&&(!fits(o)||G.opts.filter(fits).length>1||fits(tr)));
+      if(i>=0)G.opts[i]=tr;else G.opts.push(tr);
       G.opts.sort(byGrade);
     }
     G.opts.push(...so);
